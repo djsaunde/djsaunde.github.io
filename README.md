@@ -10,6 +10,7 @@ This repository contains a clean, modern personal website built with HTML, CSS, 
 
 - `index.html` - Homepage (About)
 - `writing.html` - Links to writing across the web
+- `publications.html` - Publications grouped by category/topic and sorted by date
 - `about.html` - Redirects to `index.html`
 - `blog.html` - Redirects to `writing.html`
 - `css/` - Stylesheets for the website

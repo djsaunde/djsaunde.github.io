@@ -3,51 +3,45 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>About | Dan Saunders</title>
-  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <title>Dan Saunders</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link href="css/style.css" rel="stylesheet">
 </head>
 <body>
-  <div class="max-w-5xl">
-    <!-- Terminal Header -->
+  <div class="container">
     <header>
-      <div>
-        <a href="index.html">dan@terminal:~$</a>
-      </div>
+      <a class="site-title" href="index.html">Dan Saunders</a>
       <nav>
         <ul>
-          <li><a href="index.html">about</a></li>
-          <li><a href="writing.html">writing</a></li>
-          <li><a href="https://scholar.google.com/citations?user=Wy-X_j4AAAAJ" target="_blank" rel="noopener noreferrer">publications</a></li>
+          <li><a class="active" href="index.html">About</a></li>
+          <li><a href="writing.html">Writing</a></li>
+          <li><a href="publications.html">Publications</a></li>
         </ul>
       </nav>
     </header>
 
-    <!-- Terminal Content -->
     <main>
       <section>
-        <h1>cat about.txt</h1>
+        <h1>About</h1>
 
         <p>
-          I am currently a research scientist / engineer at Luma AI, working on RL infrastructure and performance optimization concerns.
-        </p>
-
-        <p>
-          Previously, I was an ML engineer at <a href="https://unsloth.ai/" target="_blank" rel="noopener noreferrer">Unsloth</a> working on <a href="https://github.com/unslothai/unsloth" target="_blank" rel="noopener noreferrer">open source software</a> for LLM training and fine-tuning. My focus was on memory / speed optimizations, distributed training, and the user / developer experience.
+          I'm a research scientist / engineer at <a href="https://lumalabs.ai/" target="_blank" rel="noopener noreferrer">Luma AI</a>, working on RL infra and performance.
         </p>
 
         <p>
-          Before that, I was a ML engineer at <a href="https://axolotl.ai/" target="_blank" rel="noopener noreferrer">Axolotl AI</a>, implementing various memory and speed optimizations for language model training, scaling it to multi-GPU / multi-node workloads, and generally improving the reliability / usability of our <a href="https://github.com/axolotl-ai-cloud/axolotl" target="_blank" rel="noopener noreferrer">open source software</a>.
+          Previously, I was an ML engineer at <a href="https://unsloth.ai/" target="_blank" rel="noopener noreferrer">Unsloth</a> and <a href="https://axolotl.ai/" target="_blank" rel="noopener noreferrer">Axolotl AI</a>, working on open-source LLM training and fine-tuning (<a href="https://github.com/unslothai/unsloth" target="_blank" rel="noopener noreferrer">unsloth</a>, <a href="https://github.com/axolotl-ai-cloud/axolotl" target="_blank" rel="noopener noreferrer">axolotl</a>), with a focus on memory and speed optimizations, distributed multi-GPU/multi-node training, and developer experience.
         </p>
-        
+
         <p>
-          Before that, I was at AWS as an ML engineer, where I built <a href="https://aws.amazon.com/blogs/publicsector/the-halo-trust-is-working-with-aws-to-clear-mines-faster-and-save-lives-in-the-worlds-conflict-zones/" target="_blank" rel="noopener noreferrer">object detection for landmines</a>, did early LLM finetuning and deployments, and did various other applied ML activities across computer vision and natural language processing domains.
+          Before that, I was at AWS as an ML engineer, where I built <a href="https://aws.amazon.com/blogs/publicsector/the-halo-trust-is-working-with-aws-to-clear-mines-faster-and-save-lives-in-the-worlds-conflict-zones/" target="_blank" rel="noopener noreferrer">object detection for landmines</a>, did early LLM fine-tuning and deployments, and worked on applied ML across computer vision and NLP.
         </p>
-        
+
         <p>
-          I studied computer science and math at <a href="http://www.umass.edu/" target="_blank" rel="noopener noreferrer">UMass Amherst</a>. Originally, I was interested in pure math / theory of computation and did some independent study of circuit complexity theory. Later, I became fascinated with computational neuroscience and its overlap with artificial intelligence. During my master's degree, I published some papers at the intersection of ML and comp neuro, focusing on spiking neural networks (SNNs), and built <a href="https://github.com/bindsnet/bindsnet"  target="_blank" rel="noopener noreferrer">BindsNET</a>.
+          I studied computer science and math at <a href="https://www.umass.edu/" target="_blank" rel="noopener noreferrer">UMass Amherst</a>. In undergrad, I was interested in pure math and the theory of computation, and studied circuit complexity. Later, I shifted toward computational neuroscience and its overlap with artificial intelligence. During my master's degree, I published papers at this intersection, focusing on spiking neural networks (SNNs), and built <a href="https://github.com/bindsnet/bindsnet" target="_blank" rel="noopener noreferrer">BindsNET</a>.
         </p>
-        
+
         <p>
           I have an Erdős number of 2 (path: Paul Erdős → Miklós Ruszinkó → me).
         </p>
@@ -55,50 +49,24 @@
         <p>
           Feel free to send me an <a href="mailto:danjsaund@gmail.com">email</a> if you'd like to connect!
         </p>
-
-        <p>
-          <img src="img/me.jpg" alt="Dan Saunders">
-        </p>
-
-        <p>
-          I live in rural Massachusetts with my six sheep, four chickens, and a mini australian shepherd :)
-        </p>
       </section>
-      
+
       <section>
-        <h2>ls -la /education/</h2>
-        
-        <div class="project-card">
-          <h3>M.S. Computer Science</h3>
-          <p>University of Massachusetts, Amherst</p>
-          <p>Focus: Machine Learning, AI</p>
-        </div>
-
-        <div class="project-card">
-          <h3>B.S. Computer Science</h3>
-          <p>University of Massachusetts, Amherst</p>
-          <p>Focus: Theory of Computation</p>
-        </div>
-        
-        <div class="project-card">
-          <h3>B.S. Mathematics</h3>
-          <p>University of Massachusetts, Amherst</p>
-          <p>Focus: Mathematical Computing</p>
-        </div>
+        <h2>Education</h2>
+        <p>M.S. Computer Science, University of Massachusetts</p>
+        <p>B.S. Computer Science, University of Massachusetts</p>
+        <p>B.S. Mathematics, University of Massachusetts</p>
       </section>
+    </main>
 
-    <!-- Terminal Footer -->
     <footer>
-      <p>
-        $ echo "contact info"<br>
-        <a href="https://github.com/djsaunde" target="_blank" rel="noopener noreferrer">github</a> | 
-        <a href="https://medium.com/@danjsaund/" target="_blank" rel="noopener noreferrer">medium</a> | 
-        <a href="mailto:danjsaund@gmail.com">email</a>
-      </p>
-      <p>
-        $ date<br>
-        &copy; <span id="current-year"></span> dan_saunders
-      </p>
+      <div class="footer-links">
+        <a href="https://github.com/djsaunde" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://scholar.google.com/citations?user=Wy-X_j4AAAAJ" target="_blank" rel="noopener noreferrer">Google Scholar</a>
+        <a href="https://medium.com/@danjsaund/" target="_blank" rel="noopener noreferrer">Medium</a>
+        <a href="mailto:danjsaund@gmail.com">Email</a>
+      </div>
+      <div>&copy; <span id="current-year"></span> Dan Saunders</div>
     </footer>
   </div>
 
