@@ -131,7 +131,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>Beyond CuTe</h2>
 
-        <p>The limitation of stopping at CuTe was obvious pretty quickly: most real GPU kernels are not written in CuTe. They are written in raw CUDA, HIP, Triton, Gluon, or TileLang, where shared-memory indexing is spread across macros, templates, and pointer arithmetic. Writing and maintaining a separate parser for every GPU DSL seemed like a trap, so instead I dropped down a level to the compiler outputs they already lower to:</p>
+        <p>Unfortunately, most GPU kernels are not written in CuTe. They are written in raw CUDA, HIP, Triton, Gluon, or TileLang, where shared-memory indexing is spread across macros, templates, and pointer arithmetic. Writing and maintaining a separate parser for every GPU DSL seemed like a trap, so instead I dropped down a level to the compiler outputs they already lower to:</p>
 
         <ul>
           <li>NVIDIA PTX (<code>.ptx</code>), for CUDA, CuTe, CuTeDSL, and TileLang</li>
