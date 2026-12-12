@@ -102,17 +102,17 @@
         <h1>Verifying GPU Memory Layouts in Lean 4</h1>
         <div class="post-meta">Dan Saunders &middot; Draft</div>
 
-        <p>Over the last couple of years working on ML training and inference infrastructure, I have spent more time reading low-level CUDA and HIP kernels, and separately got interested in formal verification in Lean 4. For a while those felt like completely separate worlds. Writing a full functional correctness proof for a modern GPU kernel is a huge amount of work, and most kernel bugs I ran into seemed too tied to hardware details and compiler quirks to check cleanly anyway.</p>
+        <p>With the recent hype around the <a href="https://github.com/leanprover/lean4" target="_blank" rel="noopener noreferrer">Lean</a> programming language and <a href="https://en.wikipedia.org/wiki/Proof_assistant" target="_blank" rel="noopener noreferrer">formalization</a>, it is natural to ask what parts of real-world GPU programming you can verify without writing a full functional correctness proof for every kernel.</p>
 
-        <p>What changed that for me was reading Cris Cecka's paper on <a href="https://arxiv.org/abs/2603.02298" target="_blank" rel="noopener noreferrer">CuTe's layout algebra</a> (<code>arXiv:2603.02298</code>). Underneath CuTe's C++ templates, a tile layout is a small finite integer function mapping linear indices to memory offsets via colexicographical coordinates and strides, and a shared-memory swizzle <code>Swizzle&lt;B, M, S&gt;</code> is an XOR on a narrow bit window:</p>
+        <p>A clean starting point is Cris Cecka's paper on <a href="https://arxiv.org/abs/2603.02298" target="_blank" rel="noopener noreferrer">CuTe's layout algebra</a> (<code>arXiv:2603.02298</code>). Underneath CuTe's C++ templates, a tile layout is a small finite integer function mapping linear indices to memory offsets via colexicographical coordinates and strides, and a shared-memory swizzle <code>Swizzle&lt;B, M, S&gt;</code> is an XOR on a narrow bit window:</p>
 
         <pre><code>bit_msk = (1 &lt;&lt; B) - 1
 yyy_msk = bit_msk &lt;&lt; (M + max(0, S))
 apply(x) = x ^ shiftr(x &amp; yyy_msk, S)</code></pre>
 
-        <p>Looking at it that way, a lot of the things that go wrong in GPU kernels are actually finite, decidable properties of index arithmetic. Is a swizzle bijective (i.e., does <code>|S| &gt;= B</code> so the source and destination bit fields do not overlap)? Do two lanes in a warp hit the same shared-memory bank? Can a tiled offset go out of bounds or wrap around 32 bits? Does a 64-bit TMA or WGMMA descriptor match the swizzle being used in shared memory? None of those require writing a mathematical specification of what the kernel computes. You can formalize the layout algebra and hardware rules once in Lean 4 and check them automatically.</p>
+        <p>Formalizing that algebra in Lean 4 turns a whole class of GPU kernel bugs into finite, decidable properties of index arithmetic: is a swizzle bijective (<code>|S| &gt;= B</code>)? Do two lanes in a warp hit the same shared-memory bank? Can a tiled offset go out of bounds or wrap around 32 bits? Does a 64-bit TMA or WGMMA descriptor match the swizzle being used in shared memory? None of those require writing a per-kernel mathematical specification — you formalize the layout math and hardware rules once, and check them automatically.</p>
 
-        <p>That idea turned into <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">TileCert</a>.</p>
+        <p>Once those hardware models exist in Lean, you can turn the same machinery around and point it directly at compiled NVIDIA PTX, AMD AMDGPU assembly, and Triton <code>.ttgir</code>, proving memory-layout properties about arbitrary CUDA, HIP, and Triton kernels even when they were never written in CuTe. That is the idea behind <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">TileCert</a>.</p>
 
         <hr>
 
