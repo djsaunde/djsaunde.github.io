@@ -131,7 +131,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>Beyond CuTe</h2>
 
-        <p>Unfortunately, most GPU kernels are not written in CuTe. They are written in raw CUDA, HIP, Triton, Gluon, or TileLang, where shared-memory indexing is spread across macros, templates, and pointer arithmetic. Writing and maintaining a separate parser for every GPU DSL seemed like a trap, so instead I dropped down a level to the compiler outputs they already lower to:</p>
+        <p>Unfortunately, most GPU kernels are not written in CuTe. They are written in raw CUDA, HIP, Triton, Gluon, TileLang, etc., where shared-memory indexing is spread across macros, templates, and pointer arithmetic. Rather than writing a separate parser for every GPU DSL, we can drop down a level to the compiler outputs they already lower to:</p>
 
         <ul>
           <li>NVIDIA PTX (<code>.ptx</code>), for CUDA, CuTe, CuTeDSL, and TileLang</li>
@@ -139,13 +139,13 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           <li>Triton IR (<code>.ttgir</code>), where Triton and Gluon shared-memory encodings are still explicit</li>
         </ul>
 
-        <p>On the math side, supporting real kernels across both NVIDIA and AMD meant generalizing past CuTe's integer layouts in a few directions. First, I added GF(2) linear layouts (linear maps over bit vectors, which unify CuTe swizzles with Triton's and AMD's rotating shared-memory encodings). Second, I modeled the hardware-specific layout rules that show up on Hopper and Blackwell, including 64-bit TMA and <code>wgmma</code> descriptors, Blackwell <code>tcgen05</code> tensor-memory (<code>128x512</code>) packing, and MXFP8/NVFP4 block-scaled scale-factor layouts. Third, I added a rewrite synthesizer that searches for conflict-free XOR swizzles or row padding.</p>
+        <p>Supporting real kernels across both NVIDIA and AMD meant generalizing past CuTe's integer layouts in a few directions. First, I added <a href="https://en.wikipedia.org/wiki/GF(2)" target="_blank" rel="noopener noreferrer">GF(2)</a> <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/LinearLayout.lean" target="_blank" rel="noopener noreferrer">linear layouts</a> (linear maps over bit vectors, which unify CuTe swizzles with Triton's and AMD's rotating shared-memory encodings). Second, I modeled the hardware-specific layout rules that show up on Hopper and Blackwell, including 64-bit <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/DescriptorModel.lean" target="_blank" rel="noopener noreferrer">TMA and <code>wgmma</code> descriptors</a>, Blackwell <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/TmemModel.lean" target="_blank" rel="noopener noreferrer"><code>tcgen05</code> tensor-memory (<code>128x512</code>) packing</a>, and <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/BlockScaledModel.lean" target="_blank" rel="noopener noreferrer">MXFP8/NVFP4 block-scaled scale-factor layouts</a>. Third, I added a <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/OptimizerModel.lean" target="_blank" rel="noopener noreferrer">rewrite synthesizer</a> that searches for conflict-free XOR swizzles or row padding.</p>
 
-        <p>All of this compiles into a single native Lean 4 binary (<code>tilecert-lean</code>). You can point it at compiled PTX, AMDGPU <code>.s</code>, or <code>.ttgir</code>, and it runs the CFG slicer, abstract interpreter, and hardware checks without Python in the trusted computing base. Passing <code>--emit-cert Cert.lean</code> outputs a standalone Lean 4 file that <code>lake env lean</code> can check independently.</p>
+        <p>All of this compiles into a native Lean 4 binary (<code>tilecert-lean</code>). You can point it at compiled PTX, AMDGPU <code>.s</code>, or <code>.ttgir</code>, and it traces each shared-memory instruction back to its address expression and runs the hardware checks without Python in the trusted computing base. Passing <code>--emit-cert Cert.lean</code> outputs a standalone Lean 4 file that <code>lake env lean</code> can check independently.</p>
 
         <hr>
 
-        <h2>Verifying the architecture specs against real silicon</h2>
+        <h2>Checking the hardware models on real GPUs</h2>
 
         <p>One catch with formalizing hardware models in Lean is that a proof only tells you something about the model you wrote down. If your Lean model of NVIDIA shared memory or AMD LDS is wrong in some subtle way, you end up proving theorems about a GPU that does not exist.</p>
 
