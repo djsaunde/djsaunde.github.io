@@ -106,9 +106,9 @@
 
         <p>A clean starting point is Cris Cecka's paper on <a href="https://arxiv.org/abs/2603.02298" target="_blank" rel="noopener noreferrer">CuTe's layout algebra</a> (<code>arXiv:2603.02298</code>). Underneath CuTe's C++ templates, a tile layout is a small finite integer function mapping linear indices to memory offsets via colexicographical coordinates and strides, and a shared-memory swizzle <code>Swizzle&lt;B, M, S&gt;</code> is an XOR on a narrow bit window:</p>
 
-        <pre><code>bit_msk = (1 &lt;&lt; B) - 1
-yyy_msk = bit_msk &lt;&lt; (M + max(0, S))
-apply(x) = x ^ shiftr(x &amp; yyy_msk, S)</code></pre>
+        <pre><code>bit_msk  = (1 &lt;&lt; B) - 1               // B-bit mask of XOR bits
+yyy_msk  = bit_msk &lt;&lt; (M + max(0, S)) // place mask above M base bits
+apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code></pre>
 
         <p>Formalizing that algebra in Lean 4 turns a whole class of GPU kernel bugs into finite, decidable properties of index arithmetic: is a swizzle bijective (<code>|S| &gt;= B</code>)? Do two lanes in a warp hit the same shared-memory bank? Can a tiled offset go out of bounds or wrap around 32 bits? Does a 64-bit TMA or WGMMA descriptor match the swizzle being used in shared memory? None of those require writing a per-kernel mathematical specification — you formalize the layout math and hardware rules once, and check them automatically.</p>
 
