@@ -127,7 +127,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           <figcaption>Shared-memory bank conflicts before and after XOR swizzling.</figcaption>
         </figure>
 
-        <p>Formalizing CuTe caught real edge cases right away, e.g., invalid <code>make_swizzle(4, 3, 3)</code> calls in FlashInfer's Blackwell MoE kernels where <code>|S| &lt; B</code> (so the map is not bijective, and CuTeDSL silently compiled it to a no-op), along with <code>F2</code> inverse edge cases in <code>pycute</code> and an <code>M == 6</code> TMA swizzle bug in CUTLASS.</p>
+        <p>Formalizing CuTe caught real edge cases right away, e.g., invalid <code>make_swizzle(4, 3, 3)</code> calls in FlashInfer's Blackwell MoE kernels (<a href="https://github.com/flashinfer-ai/flashinfer/pull/10453" target="_blank" rel="noopener noreferrer"><code>flashinfer-ai/flashinfer#10453</code></a>) where <code>|S| &lt; B</code> (so the map is not bijective, and CuTeDSL silently compiled it to a no-op; <a href="https://github.com/NVIDIA/cutlass/pull/3995" target="_blank" rel="noopener noreferrer"><code>NVIDIA/cutlass#3995</code></a>), along with <code>F2</code> inverse edge cases in <code>pycute</code> (<a href="https://github.com/NVlabs/CuTe/pull/8" target="_blank" rel="noopener noreferrer"><code>NVlabs/CuTe#8</code></a>) and an <code>M == 6</code> TMA swizzle bug in CUTLASS (<a href="https://github.com/NVIDIA/cutlass/pull/3996" target="_blank" rel="noopener noreferrer"><code>NVIDIA/cutlass#3996</code></a>).</p>
 
         <p>The limitation of stopping at CuTe was obvious pretty quickly: most real GPU kernels are not written in CuTe. They are written in raw CUDA, HIP, Triton, Gluon, or TileLang, where shared-memory indexing is spread across macros, templates, and pointer arithmetic. Writing and maintaining a separate parser for every GPU DSL seemed like a trap, so instead I dropped down a level to the compiler outputs they already lower to:</p>
 
@@ -180,7 +180,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <figure>
           <img src="img/tilecert/fbgemm_lds64_split.gif" alt="FBGEMM#6979: preserving bit 0 to keep ptxas LDS.64 vectorization">
-          <figcaption><code>pytorch/FBGEMM#6979</code>: preserving bit 0 keeps <code>ptxas</code> <code>LDS.64</code> vectorization intact.</figcaption>
+          <figcaption><a href="https://github.com/pytorch/FBGEMM/pull/6979" target="_blank" rel="noopener noreferrer"><code>pytorch/FBGEMM#6979</code></a>: preserving bit 0 keeps <code>ptxas</code> <code>LDS.64</code> vectorization intact.</figcaption>
         </figure>
 
         <hr>
@@ -195,7 +195,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <figure>
           <img src="img/tilecert/llama_dkq112_padding_trap.gif" alt="llama.cpp#34262 DKQ=112 padding trap">
-          <figcaption><code>llama.cpp#34262</code>: padding 28 floats by +4 lands on 32 floats (128B), colliding on every bank.</figcaption>
+          <figcaption><a href="https://github.com/ggml-org/llama.cpp/pull/34262" target="_blank" rel="noopener noreferrer"><code>llama.cpp#34262</code></a>: padding 28 floats by +4 lands on 32 floats (128B), colliding on every bank.</figcaption>
         </figure>
 
         <p>Dropping the pad to 0 when <code>(nbatch_K + cpy_ne) % 32 == 0</code> brought the stride back to 28 floats (<code>28 mod 32 = -4</code>), which staggers every row across distinct banks. That change simultaneously used <em>less</em> shared memory, eliminated 100% of H100 conflicts (and 96% on MI350X), and sped up <code>DKQ = 112</code> tiled flash attention by 1.38x on H100 and 1.33x on MI350X.</p>
@@ -231,12 +231,12 @@ for (int j = 0; j &lt; tile_dim_n; ++j) { // bug: 128 instead of tile_dim_m (64)
 
         <figure>
           <img src="img/tilecert/cuvs_compress_oob.gif" alt="NVIDIA/cuvs#3180: 16-way bank conflict hiding an out-of-bounds shared-memory read">
-          <figcaption><code>NVIDIA/cuvs#3180</code>: 16-way bank conflict hiding an out-of-bounds shared-memory read.</figcaption>
+          <figcaption><a href="https://github.com/NVIDIA/cuvs/pull/3180" target="_blank" rel="noopener noreferrer"><code>NVIDIA/cuvs#3180</code></a>: 16-way bank conflict hiding an out-of-bounds shared-memory read.</figcaption>
         </figure>
 
         <h3><a href="https://github.com/ROCm/aiter/pull/9332" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9332</code></a> (merged) and <a href="https://github.com/ROCm/aiter/pull/9318" target="_blank" rel="noopener noreferrer"><code>#9318</code></a> (approved): XOR swizzles and a silent <code>NaN</code></h3>
 
-        <p>On AMD GPUs, <code>ROCm/aiter#9332</code> added a small GF(2) XOR swizzle to the LDS staging buffer in <code>mhc_fused_post_pre_gemm_sqrsum_kernel</code>, cutting <code>SQ_LDS_BANK_CONFLICT</code> by 99.7% on MI300X and 99.6% on MI350X for a 1.12x to 1.14x MI300X speedup. In <code>ROCm/aiter#9318</code> (<code>fused_split_gdr_update.cu</code>), a 2-way <code>ds_write2st64_b32</code> bank-conflict flag at <code>BK = 256</code> led me to inspect the <code>BK = 256</code> vectorized load path, which turned out to leave the upper half of shared <code>k</code> and <code>q</code> uninitialized (returning <code>NaN</code> on MI300X) and read out of bounds into adjacent heads when <code>K &lt; BK</code> with padding enabled.</p>
+        <p>On AMD GPUs, <a href="https://github.com/ROCm/aiter/pull/9332" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9332</code></a> added a small GF(2) XOR swizzle to the LDS staging buffer in <code>mhc_fused_post_pre_gemm_sqrsum_kernel</code>, cutting <code>SQ_LDS_BANK_CONFLICT</code> by 99.7% on MI300X and 99.6% on MI350X for a 1.12x to 1.14x MI300X speedup. In <a href="https://github.com/ROCm/aiter/pull/9318" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9318</code></a> (<code>fused_split_gdr_update.cu</code>), a 2-way <code>ds_write2st64_b32</code> bank-conflict flag at <code>BK = 256</code> led me to inspect the <code>BK = 256</code> vectorized load path, which turned out to leave the upper half of shared <code>k</code> and <code>q</code> uninitialized (returning <code>NaN</code> on MI300X) and read out of bounds into adjacent heads when <code>K &lt; BK</code> with padding enabled.</p>
 
         <h3><a href="https://github.com/turboderp-org/exllamav3/pull/732" target="_blank" rel="noopener noreferrer"><code>turboderp-org/exllamav3#732</code></a> (merged to <code>dev</code>): warp-striped reduction</h3>
 
