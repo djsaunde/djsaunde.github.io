@@ -110,7 +110,7 @@
 yyy_msk  = bit_msk &lt;&lt; (M + max(0, S)) // place mask above M base bits
 apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code></pre>
 
-        <p>Formalizing that algebra in Lean 4 turns a whole class of GPU kernel bugs into finite, decidable properties of index arithmetic: is a swizzle bijective (<code>|S| &gt;= B</code>)? Do two lanes in a <a href="https://modal.com/gpu-glossary/device-software/warp" target="_blank" rel="noopener noreferrer">warp</a> hit the same <a href="https://modal.com/gpu-glossary/perf/bank-conflict" target="_blank" rel="noopener noreferrer">shared-memory bank</a>? Can a tiled offset go out of bounds or wrap around 32 bits? Does a 64-bit TMA or WGMMA descriptor match the swizzle being used in <a href="https://modal.com/gpu-glossary/device-software/memory-hierarchy" target="_blank" rel="noopener noreferrer">shared memory</a>? None of those require writing a per-kernel mathematical specification. You formalize the layout math and hardware rules once, and check them automatically. (If any of the GPU terms below are unfamiliar, Modal's <a href="https://modal.com/gpu-glossary" target="_blank" rel="noopener noreferrer">GPU Glossary</a> is a great reference.)</p>
+        <p>Formalizing that algebra in Lean 4 turns a whole class of GPU kernel bugs into finite, decidable properties of index arithmetic: is a swizzle bijective (<code>|S| &gt;= B</code>)? Do two lanes in a <a href="https://modal.com/gpu-glossary/device-software/warp" target="_blank" rel="noopener noreferrer">warp</a> hit the same <a href="https://modal.com/gpu-glossary/perf/bank-conflict" target="_blank" rel="noopener noreferrer">shared-memory bank</a>? Can a tiled offset go out of bounds or wrap around 32 bits? Does a 64-bit TMA or WGMMA descriptor match the swizzle being used in <a href="https://modal.com/gpu-glossary/device-software/memory-hierarchy" target="_blank" rel="noopener noreferrer">shared memory</a>? None of those require writing a per-kernel mathematical specification. You formalize the layout math and hardware rules once, and check them automatically.</p>
 
         <p>Once those hardware models exist in Lean, you can turn the same machinery around and point it directly at compiled NVIDIA <a href="https://modal.com/gpu-glossary/device-software/parallel-thread-execution" target="_blank" rel="noopener noreferrer">PTX</a>, AMD AMDGPU assembly, and Triton <code>.ttgir</code>, checking on-chip memory layouts (shared memory / LDS, Blackwell TMEM, tensor-core descriptors) and global-memory coalescing for arbitrary CUDA, HIP, and Triton kernels even if they are not written in CuTe. That is the idea behind <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">TileCert</a>.</p>
 
@@ -269,6 +269,18 @@ LEAN_NUM_THREADS=2 lake build
 lake env lean Cert.lean</code></pre>
 
         <p>The code, Lean proofs, hardware counter captures (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/SILICON_HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/SILICON_HARDWARE_MODELS.md</code></a>), and the full list of upstream PRs (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>) are at <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">github.com/djsaunde/tilecert</a>.</p>
+
+        <hr>
+
+        <h2>References</h2>
+
+        <ul>
+          <li>Cris Cecka (NVIDIA), <a href="https://arxiv.org/abs/2603.02298" target="_blank" rel="noopener noreferrer"><em>CuTe Layout Representation and Algebra</em></a>, and <a href="https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/cute/01_layout.md" target="_blank" rel="noopener noreferrer">CUTLASS CuTe Layout documentation</a></li>
+          <li>Modal, <a href="https://modal.com/gpu-glossary" target="_blank" rel="noopener noreferrer"><em>GPU Glossary</em></a></li>
+          <li>TensorLean (Columbia and CertiK), <a href="https://arxiv.org/abs/2612.05654" target="_blank" rel="noopener noreferrer"><em>TensorLean: Formal Verification of Production GPU Kernels</em></a></li>
+          <li>Luk Koska, Tom Koska, and Ben Koska, <a href="https://arxiv.org/abs/2611.04447v1" target="_blank" rel="noopener noreferrer"><em>Formalizing PTX in Lean to Prove GPU Kernel Correctness</em></a></li>
+          <li>Meta / Facebook Research, <a href="https://github.com/facebookresearch/lean_kernel_verify" target="_blank" rel="noopener noreferrer"><code>lean_kernel_verify</code></a></li>
+        </ul>
       </article>
     </main>
 
