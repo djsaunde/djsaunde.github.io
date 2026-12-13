@@ -202,8 +202,6 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <p>Dropping the pad to 0 when <code>(nbatch_K + cpy_ne) % 32 == 0</code> brought the stride back to 28 floats (<code>28 mod 32 = -4</code>), which staggers every row across distinct banks. That change simultaneously used <em>less</em> shared memory, eliminated 100% of H100 conflicts (and 96% on MI350X), and sped up <code>DKQ = 112</code> tiled flash attention by 1.38x on H100 and 1.33x on MI350X.</p>
 
-        <p>One small detail from review: my first patch used a slightly broader padding check that bumped VGPR usage on <code>DKQ = 40</code> from 63 to 65 in llama.cpp's HIP quality CI gate, dropping occupancy from 4 to 3. Tightening the condition to <code>% 32 == 0</code> left <code>DKQ = 40/72/80/96</code> unchanged while keeping the full <code>DKQ = 112</code> win.</p>
-
         <h3><a href="https://github.com/NVIDIA/cuvs/pull/3180" target="_blank" rel="noopener noreferrer"><code>NVIDIA/cuvs#3180</code></a>: a 16-way bank conflict hiding an out-of-bounds read</h3>
 
         <p>Sweeping <code>NVIDIA/cuvs</code> flagged <code>compress_to_bits_kernel</code> (<code>cpp/src/distance/detail/compress_to_bits.cuh</code>, a utility that packs an <code>M x N</code> boolean mask into <code>uint64_t</code> bitfields for <code>masked_l2_nn</code> / single-linkage clustering) for 16-way hot-loop <code>st.shared.u8</code> and <code>ld.shared.u8</code> bank conflicts. Looking at the source turned up a correctness bug in the drain loop:</p>
