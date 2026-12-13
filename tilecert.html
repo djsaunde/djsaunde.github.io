@@ -191,7 +191,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <p>After calibrating the hardware models, I ran <code>tilecert-lean</code> across 46 open-source GPU repositories (compiling and auditing on CPU workers, then verifying fixes on real H100, B200, MI300X, and MI350X GPUs). Below are a few concrete examples where the static audit caught real bugs or speedups.</p>
 
-        <h3><a href="https://github.com/ggml-org/llama.cpp/pull/34262" target="_blank" rel="noopener noreferrer"><code>llama.cpp#34262</code></a> (approved): padding that accidentally landed on a power of 2</h3>
+        <h3><a href="https://github.com/ggml-org/llama.cpp/pull/34262" target="_blank" rel="noopener noreferrer"><code>llama.cpp#34262</code></a>: padding that accidentally landed on a power of 2</h3>
 
         <p>In <code>ggml/src/ggml-cuda/fattn-tile.cuh</code>, tiled flash attention stages K/V tiles in a shared buffer <code>KV_tmp</code> and pads each row by <code>cpy_ne</code> (4 floats) to avoid bank conflicts. For <code>DKQ = 112</code>, the tile chunk width <code>nbatch_K</code> is 28 floats. Adding 4 floats of padding bumped the stride from 28 to 32 floats (128 bytes), an exact multiple of the 32 shared-memory banks. As a result, every row mapped back onto the same bank, producing 102.76M load conflicts and 3.67M store conflicts on H100 (and 450.9M LDS conflicts on MI350X).</p>
 
@@ -202,33 +202,11 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <p>Dropping the pad to 0 when <code>(nbatch_K + cpy_ne) % 32 == 0</code> brought the stride back to 28 floats (<code>28 mod 32 = -4</code>), which staggers every row across distinct banks. That change simultaneously used <em>less</em> shared memory, eliminated 100% of H100 conflicts (and 96% on MI350X), and sped up <code>DKQ = 112</code> tiled flash attention by 1.38x on H100 and 1.33x on MI350X.</p>
 
-        <h3><a href="https://github.com/NVIDIA/cuvs/pull/3180" target="_blank" rel="noopener noreferrer"><code>NVIDIA/cuvs#3180</code></a>: a 16-way bank conflict hiding an out-of-bounds read</h3>
+        <h3><a href="https://github.com/ROCm/aiter/pull/9332" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9332</code></a> and <a href="https://github.com/ROCm/aiter/pull/9318" target="_blank" rel="noopener noreferrer"><code>#9318</code></a>: XOR swizzles and a silent <code>NaN</code></h3>
 
-        <p>Sweeping <code>NVIDIA/cuvs</code> flagged <code>compress_to_bits_kernel</code> (<code>cpp/src/distance/detail/compress_to_bits.cuh</code>, a utility that packs an <code>M x N</code> boolean mask into <code>uint64_t</code> bitfields for <code>masked_l2_nn</code> / single-linkage clustering) for 16-way hot-loop <code>st.shared.u8</code> and <code>ld.shared.u8</code> bank conflicts. Looking at the source turned up a correctness bug in the drain loop:</p>
+        <p>On AMD GPUs, <a href="https://github.com/ROCm/aiter/pull/9332" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9332</code></a> added a small GF(2) XOR swizzle to the LDS staging buffer in <code>mhc_fused_post_pre_gemm_sqrsum_kernel</code>, cutting <code>SQ_LDS_BANK_CONFLICT</code> by 99.7% on MI300X and 99.6% on MI350X for a 1.12x to 1.14x MI300X speedup. In <a href="https://github.com/ROCm/aiter/pull/9318" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9318</code></a> (<code>fused_split_gdr_update.cu</code>), a 2-way <code>ds_write2st64_b32</code> bank-conflict flag at <code>BK = 256</code> led to inspecting the <code>BK = 256</code> vectorized load path, which turned out to leave the upper half of shared <code>k</code> and <code>q</code> uninitialized (returning <code>NaN</code> on MI300X) and read out of bounds into adjacent heads when <code>K &lt; BK</code> with padding enabled.</p>
 
-        <pre><code>constexpr int tile_dim_m = 8 * sizeof(T); // 64 for uint64_t
-constexpr int tile_dim_n = 128;
-__shared__ bool smem[tile_dim_n][tile_dim_m]; // [128][64]
-
-for (int i = 0; i &lt; tile_dim_m; ++i) {
-  smem[threadIdx.x][i] = reg_buf[i];
-}
-__syncthreads();
-
-for (int j = 0; j &lt; tile_dim_n; ++j) { // bug: 128 instead of tile_dim_m (64)
-  if (smem[threadIdx.x][j]) { out_elem |= T(1) &lt;&lt; j; }
-}</code></pre>
-
-        <p>For <code>j = 64..127</code>, this reads past the inner dimension (and 64 bytes past the end of <code>smem</code> for <code>threadIdx.x == 127</code>) while shifting <code>uint64_t(1) &lt;&lt; j</code> by <code>&gt;= 64</code> (undefined behavior in C++). Under <code>-O3</code>, <code>nvcc</code> constant-folded the UB shifts to 0 and dead-code-eliminated the out-of-bounds loads, so unit tests passed. Compiling with <code>-G</code> and running <code>compute-sanitizer --tool memcheck</code> on H100 immediately failed with <code>Invalid __shared__ read of size 1 bytes at compress_to_bits.cuh:64 by thread (127,0,0)</code>.</p>
-
-        <p>On top of that, every thread only ever read back the 64 booleans it had loaded itself, and both <code>in</code> and <code>out</code> were already coalesced along <code>N</code>. Removing <code>smem</code>, <code>reg_buf</code>, and both <code>__syncthreads()</code>, and hoisting the full-tile row bounds check so occupancy stayed at 16 blocks/SM, fixed the OOB read and moved <code>uint64_t</code> throughput on H100 from ~280 GB/s to 2.03 TB/s (7.25x faster on <code>16384 x 16384</code>, 3.46x on <code>uint32_t</code>, 2.02x on <code>uint16_t</code>).</p>
-
-        <figure>
-          <img src="img/tilecert/cuvs_compress_oob.gif" alt="NVIDIA/cuvs#3180: 16-way bank conflict hiding an out-of-bounds shared-memory read">
-          <figcaption><a href="https://github.com/NVIDIA/cuvs/pull/3180" target="_blank" rel="noopener noreferrer"><code>NVIDIA/cuvs#3180</code></a>: 16-way bank conflict hiding an out-of-bounds shared-memory read.</figcaption>
-        </figure>
-
-        <h3><a href="https://github.com/Dao-AILab/quack/pull/288" target="_blank" rel="noopener noreferrer"><code>Dao-AILab/quack#288</code></a> (merged): an off-by-one swizzle shift, and a parameter-grid lesson</h3>
+        <h3><a href="https://github.com/Dao-AILab/quack/pull/288" target="_blank" rel="noopener noreferrer"><code>Dao-AILab/quack#288</code></a>: an off-by-one swizzle shift, and a parameter-grid lesson</h3>
 
         <p>In <code>quack/hadamard.py</code>, the CuTeDSL Hadamard transform set the shared-memory swizzle shift to <code>bit_shift - log_vecsize</code>. For <code>N = 256</code> and <code>N = 512</code>, <code>bit_shift</code> is smaller than 5, so the swizzle stopped spanning the full 32-bank width. Changing the shift to <code>5 - log_vecsize</code> reduced H100 bank conflicts by over 95% and sped up <code>N = 256</code> by 1.22x and <code>N = 512</code> by 1.06x.</p>
 
