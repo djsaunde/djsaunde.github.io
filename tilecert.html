@@ -165,7 +165,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>Checking the hardware models... on the hardware</h2>
 
-        <p>Our proofs are only accurate if our hardware models are, and these are famously known for having plenty of under-documented behaviors. To check the Lean models, I wrote <a href="https://github.com/djsaunde/tilecert/tree/main/tests/gpu_validation" target="_blank" rel="noopener noreferrer">microbenchmarks</a> and compared TileCert's predictions against <code>ncu</code> and <code>rocprofv3</code> hardware counters across various NVIDIA (Ampere through Blackwell) and AMD (CDNA3 and CDNA4) GPUs, including:</p>
+        <p>Our proofs are only accurate if our hardware models are, and GPUs are known for having underdocumented behaviors. To check the Lean models, I wrote <a href="https://github.com/djsaunde/tilecert/tree/main/tests/gpu_validation" target="_blank" rel="noopener noreferrer">microbenchmarks</a> and compared TileCert's predictions against <code>ncu</code> and <code>rocprofv3</code> hardware counters across various NVIDIA (Ampere through Blackwell) and AMD (CDNA3 and CDNA4) GPUs, including:</p>
 
         <ul>
           <li>Shared memory / LDS loads, stores, sub-word stores, predicated lanes</li>
