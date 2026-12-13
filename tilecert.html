@@ -180,9 +180,9 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           <figcaption>AMD MI350X (CDNA4) split 32/64-bank mapping and <code>Swizzle&lt;3,4,3&gt;</code> vs <code>Swizzle&lt;4,4,4&gt;</code>.</figcaption>
         </figure>
 
-        <h3>Same-word stores do not bank-conflict</h3>
+        <h3>Same-word stores do not cause bank conflicts</h3>
 
-        <p>Many guides say that shared-memory loads can broadcast while stores to the same address always conflict. On H100, B200, MI300X, and MI350X, all lanes writing the same 32-bit word report 0 bank conflicts, and on H100/B200 distinct bytes or halves of the same 32-bit word (<code>st.shared.u8 [lane]</code>) also report 0 conflicts due to hardware write-combining. Only two lanes writing <em>different</em> 32-bit words mapped to the same bank stall. In TileCert, bank-conflict stalls and intra-warp write-write data races are therefore tracked separately.</p>
+        <p>Many guides say that shared-memory loads can broadcast while stores to the same address always conflict. On H100, B200, MI300X, and MI350X, all lanes writing the same 32-bit word report 0 bank conflicts, and on H100/B200 distinct bytes or halves of the same 32-bit word (<code>st.shared.u8 [lane]</code>) also report 0 conflicts due to hardware write-combining. Only two lanes writing <em>different</em> 32-bit words mapped to the same bank stall. In TileCert, bank conflict stalls and intra-warp write-write data races are therefore tracked separately.</p>
 
         <h3>PTX is not <a href="https://modal.com/gpu-glossary/device-software/streaming-assembler" target="_blank" rel="noopener noreferrer">SASS</a> (<code>ptxas</code> vectorization on FBGEMM)</h3>
 
@@ -212,7 +212,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h3><a href="https://github.com/ROCm/aiter/pull/9332" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9332</code></a> and <a href="https://github.com/ROCm/aiter/pull/9318" target="_blank" rel="noopener noreferrer"><code>#9318</code></a>: XOR swizzles and a silent <code>NaN</code></h3>
 
-        <p>On AMD GPUs, <a href="https://github.com/ROCm/aiter/pull/9332" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9332</code></a> added a small GF(2) XOR swizzle to the LDS staging buffer in <code>mhc_fused_post_pre_gemm_sqrsum_kernel</code>, cutting <code>SQ_LDS_BANK_CONFLICT</code> by 99.7% on MI300X and 99.6% on MI350X for a 1.12x to 1.14x MI300X speedup. In <a href="https://github.com/ROCm/aiter/pull/9318" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9318</code></a> (<code>fused_split_gdr_update.cu</code>), a 2-way <code>ds_write2st64_b32</code> bank-conflict flag at <code>BK = 256</code> led to inspecting the <code>BK = 256</code> vectorized load path, which turned out to leave the upper half of shared <code>k</code> and <code>q</code> uninitialized (returning <code>NaN</code> on MI300X) and read out of bounds into adjacent heads when <code>K &lt; BK</code> with padding enabled.</p>
+        <p>On AMD GPUs, <a href="https://github.com/ROCm/aiter/pull/9332" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9332</code></a> added a small GF(2) XOR swizzle to the LDS staging buffer in <code>mhc_fused_post_pre_gemm_sqrsum_kernel</code>, cutting <code>SQ_LDS_BANK_CONFLICT</code> by 99.7% on MI300X and 99.6% on MI350X for a 1.12x to 1.14x MI300X speedup. In <a href="https://github.com/ROCm/aiter/pull/9318" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9318</code></a> (<code>fused_split_gdr_update.cu</code>), a 2-way <code>ds_write2st64_b32</code> bank conflict flag at <code>BK = 256</code> led to inspecting the <code>BK = 256</code> vectorized load path, which turned out to leave the upper half of shared <code>k</code> and <code>q</code> uninitialized (returning <code>NaN</code> on MI300X) and read out of bounds into adjacent heads when <code>K &lt; BK</code> with padding enabled.</p>
 
         <h3><a href="https://github.com/Dao-AILab/quack/pull/288" target="_blank" rel="noopener noreferrer"><code>Dao-AILab/quack#288</code></a>: off-by-one swizzle shift and parametric verification</h3>
 
@@ -224,7 +224,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>Scope and limitations</h2>
 
-        <p>TileCert is intentionally limited to zero-spec memory-layout, bank-conflict, and descriptor checks. It does not prove functional equivalence or floating-point accuracy (projects like TensorLean <a class="ref-link" href="#ref-4">[4]</a> and Koska et al. <a class="ref-link" href="#ref-5">[5]</a> work on full functional verification from per-kernel specs), and it does not verify arbitrary multi-warp <code>mbarrier</code> protocols or deadlock freedom (Meta's <code>lean_kernel_verify</code> <a class="ref-link" href="#ref-6">[6]</a> is a good complement there). On NVIDIA, <code>ptxas</code> lowering is still outside the formal model, and removing bank conflicts can occasionally be outweighed by extra ALU instructions or register pressure, so one should still benchmark every fix on hardware before opening a PR.</p>
+        <p>TileCert is intentionally limited to memory layout, bank conflict, and descriptor checks that require no per-kernel specification. It does not prove functional equivalence or floating point accuracy (projects like TensorLean <a class="ref-link" href="#ref-4">[4]</a> and Koska et al. <a class="ref-link" href="#ref-5">[5]</a> work on full functional verification from per-kernel specs), and it does not verify arbitrary multi-warp <code>mbarrier</code> protocols or deadlock freedom (Meta's <code>lean_kernel_verify</code> <a class="ref-link" href="#ref-6">[6]</a> is a good complement there). On NVIDIA, <code>ptxas</code> lowering is still outside the formal model, and removing bank conflicts can occasionally be outweighed by extra ALU instructions or register pressure, so one should still benchmark every fix on hardware before opening a PR.</p>
 
         <h2>Usage</h2>
 
@@ -248,7 +248,7 @@ lake env lean Cert.lean</code></pre>
     files: 'build/**/*.ptx build/**/*.s build/**/*.ttgir'
     # Optional: pass baseline: tilecert-baseline.json to gate only on new findings</code></pre>
 
-        <p>By default, <code>arch</code> is <code>auto</code> (detecting <code>.target</code> in PTX and <code>.amdgcn_target</code> in AMDGPU <code>.s</code>). The action also filters out vendor library kernels (such as CUB, Thrust, hipCUB, and rocPRIM) so reports stay scoped to your own code, limits bank-conflict findings to accesses inside loops rather than one-off setup or teardown code, and attaches findings directly to the relevant source lines on GitHub pull requests.</p>
+        <p>By default, <code>arch</code> is <code>auto</code> (detecting <code>.target</code> in PTX and <code>.amdgcn_target</code> in AMDGPU <code>.s</code>). The action also filters out vendor library kernels (such as CUB, Thrust, hipCUB, and rocPRIM) so reports stay scoped to your own code, limits bank conflict findings to accesses inside loops rather than one-off setup or teardown code, and attaches findings directly to the relevant source lines on GitHub pull requests.</p>
 
         <h2>References</h2>
 
