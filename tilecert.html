@@ -82,6 +82,28 @@
       margin-top: 8px;
       text-align: center;
     }
+
+    article ol.references {
+      list-style: none;
+      padding-left: 0;
+      margin: 0 0 18px 0;
+    }
+
+    article ol.references li {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    article ol.references li .ref-num {
+      flex: 0 0 auto;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+    }
+
+    a.ref-link {
+      font-variant-numeric: tabular-nums;
+    }
   </style>
 </head>
 <body>
@@ -104,7 +126,7 @@
 
         <p>With the recent hype around the <a href="https://github.com/leanprover/lean4" target="_blank" rel="noopener noreferrer">Lean</a> programming language and <a href="https://en.wikipedia.org/wiki/Proof_assistant" target="_blank" rel="noopener noreferrer">formalization</a>, it is natural to ask what parts of GPU programming you can verify without writing a full functional correctness proof for every kernel.</p>
 
-        <p>A clean starting point is <a href="https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/cute/01_layout.md" target="_blank" rel="noopener noreferrer">CuTe's layout algebra</a> (formalized in <a href="https://arxiv.org/abs/2603.02298" target="_blank" rel="noopener noreferrer">CuTe Layout Representation and Algebra</a>). Underneath CuTe's C++ templates, a tile layout is a small finite integer function mapping multidimensional coordinates to flat memory offsets via shapes and strides, and a shared-memory swizzle <code>Swizzle&lt;B, M, S&gt;</code> is an XOR on a narrow bit window:</p>
+        <p>A clean starting point is CuTe's layout algebra <a class="ref-link" href="#ref-1">[1]</a> (formalized in <em>CuTe Layout Representation and Algebra</em> <a class="ref-link" href="#ref-2">[2]</a>). Underneath CuTe's C++ templates, a tile layout is a small finite integer function mapping multidimensional coordinates to flat memory offsets via shapes and strides, and a shared-memory swizzle <code>Swizzle&lt;B, M, S&gt;</code> is an XOR on a narrow bit window:</p>
 
         <pre><code>bit_msk  = (1 &lt;&lt; B) - 1               // B-bit mask of XOR bits
 yyy_msk  = bit_msk &lt;&lt; (M + max(0, S)) // place mask above M base bits
@@ -120,7 +142,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <p>I started by formalizing CuTe's core operations in Lean 4 (<code>idx2crd</code>, <code>crd2idx</code>, <code>coalesce</code>, partial <code>compose</code>, <code>complement</code>, <code>left_inverse</code>, <code>right_inverse</code>, <code>Swizzle</code>, <code>ComposedLayout</code>, <code>upcast</code>, and <code>downcast</code>), using only Lean's core <code>Init</code> and <code>Std</code> libraries, and checking every operation's outputs against NVIDIA's <code>pycute</code> and C++20 CUTLASS on thousands of test layouts.</p>
 
-        <p>To illustrate the kind of property this checks: GPU shared memory is split into 32 4-byte banks, and if multiple threads in a warp access different 4-byte words that land in the same bank, the hardware serializes those accesses into extra cycles (a <a href="https://modal.com/gpu-glossary/perf/bank-conflict" target="_blank" rel="noopener noreferrer">bank conflict</a>). A common fix is to XOR the column bits with the row bits (<code>phys_col = col ^ row</code>), which permutes each row so that a column load spreads across distinct banks instead of piling onto Bank 0:</p>
+        <p>To illustrate the kind of property this checks: GPU shared memory is split into 32 4-byte banks, and if multiple threads in a warp access different 4-byte words that land in the same bank, the hardware serializes those accesses into extra cycles (a <a href="https://modal.com/gpu-glossary/perf/bank-conflict" target="_blank" rel="noopener noreferrer">bank conflict</a> <a class="ref-link" href="#ref-3">[3]</a>). A common fix is to XOR the column bits with the row bits (<code>phys_col = col ^ row</code>), which permutes each row so that a column load spreads across distinct banks instead of piling onto Bank 0:</p>
 
         <figure>
           <img src="img/tilecert/swizzle_banks.gif" alt="Shared-memory bank conflicts before and after XOR swizzling">
@@ -218,18 +240,13 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>Scope and limitations</h2>
 
-        <p>TileCert is intentionally limited to zero-spec memory-layout, bank-conflict, and descriptor checks. It does not prove functional equivalence or floating-point accuracy (projects like <a href="https://arxiv.org/abs/2612.05654" target="_blank" rel="noopener noreferrer">TensorLean</a> and <a href="https://arxiv.org/abs/2611.04447v1" target="_blank" rel="noopener noreferrer">Koska et al.</a> work on full functional verification from per-kernel specs), and it does not verify arbitrary multi-warp <code>mbarrier</code> protocols or deadlock freedom (Meta's <a href="https://github.com/facebookresearch/lean_kernel_verify" target="_blank" rel="noopener noreferrer"><code>lean_kernel_verify</code></a> is a good complement there). On NVIDIA, <code>ptxas</code> lowering is still outside the formal model, and removing bank conflicts can occasionally be outweighed by extra ALU instructions or register pressure, so one should still benchmark every fix on hardware before opening a PR.</p>
+        <p>TileCert is intentionally limited to zero-spec memory-layout, bank-conflict, and descriptor checks. It does not prove functional equivalence or floating-point accuracy (projects like TensorLean <a class="ref-link" href="#ref-4">[4]</a> and Koska et al. <a class="ref-link" href="#ref-5">[5]</a> work on full functional verification from per-kernel specs), and it does not verify arbitrary multi-warp <code>mbarrier</code> protocols or deadlock freedom (Meta's <code>lean_kernel_verify</code> <a class="ref-link" href="#ref-6">[6]</a> is a good complement there). On NVIDIA, <code>ptxas</code> lowering is still outside the formal model, and removing bank conflicts can occasionally be outweighed by extra ALU instructions or register pressure, so one should still benchmark every fix on hardware before opening a PR.</p>
 
         <h2>Usage</h2>
 
-        <p>If you want to run TileCert in CI without installing Lean or needing a GPU runner, there is a GitHub Action that downloads a prebuilt <code>tilecert-lean</code> binary (verified against <code>SHA256SUMS.txt</code>) and audits <code>.ptx</code>, AMDGPU <code>.s</code>, <code>.ttgir</code>, <code>.cu</code>/<code>.hip</code>, <code>.tilecert-grid.json</code>, or compiled <code>.so</code>/<code>.cubin</code>/<code>.hsaco</code> artifacts:</p>
+        <p>The code, Lean proofs, hardware counter captures (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/SILICON_HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/SILICON_HARDWARE_MODELS.md</code></a>), and the full list of upstream PRs (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>) are at <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">github.com/djsaunde/tilecert</a>.</p>
 
-        <pre><code>- uses: djsaunde/tilecert@v0
-  with:
-    files: 'build/**/*.ptx build/**/*.s build/**/*.ttgir'
-    # Optional: pass baseline: tilecert-baseline.json to gate only on new findings</code></pre>
-
-        <p>By default, <code>arch</code> is <code>auto</code> (detecting <code>.target</code> in PTX and <code>.amdgcn_target</code> in AMDGPU <code>.s</code>). The action also filters out vendor library kernels (such as CUB, Thrust, hipCUB, and rocPRIM) so reports stay scoped to your own code, limits bank-conflict findings to accesses inside loops rather than one-off setup or teardown code, and attaches findings directly to the relevant source lines on GitHub pull requests. You can also download the binary directly from the <a href="https://github.com/djsaunde/tilecert/releases" target="_blank" rel="noopener noreferrer">releases page</a> or build from source:</p>
+        <p>To build from source and run an audit with a standalone Lean proof certificate:</p>
 
         <pre><code>git clone https://github.com/djsaunde/tilecert
 cd tilecert
@@ -238,19 +255,29 @@ LEAN_NUM_THREADS=2 lake build
 .lake/build/bin/tilecert-lean audit-ptx kernel.ptx --arch sm_90a --suggest-fix --emit-cert Cert.lean
 lake env lean Cert.lean</code></pre>
 
-        <p>The code, Lean proofs, hardware counter captures (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/SILICON_HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/SILICON_HARDWARE_MODELS.md</code></a>), and the full list of upstream PRs (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>) are at <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">github.com/djsaunde/tilecert</a>.</p>
+        <p>If you prefer not to install Lean, you can download a prebuilt Linux <code>x86_64</code> <code>tilecert-lean</code> binary (with <code>SHA256SUMS.txt</code>) directly from the <a href="https://github.com/djsaunde/tilecert/releases" target="_blank" rel="noopener noreferrer">releases page</a> to audit <code>.ptx</code>, AMDGPU <code>.s</code>, <code>.ttgir</code>, or <code>.tilecert-grid.json</code> files directly.</p>
+
+        <p>To run it in CI without a GPU runner (including <code>.cu</code>/<code>.hip</code> sources and compiled <code>.so</code>/<code>.cubin</code>/<code>.hsaco</code> artifacts), use the GitHub Action, which pulls the prebuilt binary automatically:</p>
+
+        <pre><code>- uses: djsaunde/tilecert@v0
+  with:
+    files: 'build/**/*.ptx build/**/*.s build/**/*.ttgir'
+    # Optional: pass baseline: tilecert-baseline.json to gate only on new findings</code></pre>
+
+        <p>By default, <code>arch</code> is <code>auto</code> (detecting <code>.target</code> in PTX and <code>.amdgcn_target</code> in AMDGPU <code>.s</code>). The action also filters out vendor library kernels (such as CUB, Thrust, hipCUB, and rocPRIM) so reports stay scoped to your own code, limits bank-conflict findings to accesses inside loops rather than one-off setup or teardown code, and attaches findings directly to the relevant source lines on GitHub pull requests.</p>
 
         <hr>
 
         <h2>References</h2>
 
-        <ul>
-          <li>Cris Cecka (NVIDIA), <a href="https://arxiv.org/abs/2603.02298" target="_blank" rel="noopener noreferrer"><em>CuTe Layout Representation and Algebra</em></a>, and <a href="https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/cute/01_layout.md" target="_blank" rel="noopener noreferrer">CUTLASS CuTe Layout documentation</a></li>
-          <li>Modal, <a href="https://modal.com/gpu-glossary" target="_blank" rel="noopener noreferrer"><em>GPU Glossary</em></a></li>
-          <li>TensorLean (Columbia and CertiK), <a href="https://arxiv.org/abs/2612.05654" target="_blank" rel="noopener noreferrer"><em>TensorLean: Formal Verification of Production GPU Kernels</em></a></li>
-          <li>Luk Koska, Tom Koska, and Ben Koska, <a href="https://arxiv.org/abs/2611.04447v1" target="_blank" rel="noopener noreferrer"><em>Formalizing PTX in Lean to Prove GPU Kernel Correctness</em></a></li>
-          <li>Meta / Facebook Research, <a href="https://github.com/facebookresearch/lean_kernel_verify" target="_blank" rel="noopener noreferrer"><code>lean_kernel_verify</code></a></li>
-        </ul>
+        <ol class="references">
+          <li id="ref-1"><span class="ref-num">[1]</span><span>NVIDIA CUTLASS, <a href="https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/cute/01_layout.md" target="_blank" rel="noopener noreferrer"><em>CuTe Layout documentation</em></a></span></li>
+          <li id="ref-2"><span class="ref-num">[2]</span><span>Cris Cecka (NVIDIA), <a href="https://arxiv.org/abs/2603.02298" target="_blank" rel="noopener noreferrer"><em>CuTe Layout Representation and Algebra</em></a></span></li>
+          <li id="ref-3"><span class="ref-num">[3]</span><span>Modal, <a href="https://modal.com/gpu-glossary" target="_blank" rel="noopener noreferrer"><em>GPU Glossary</em></a></span></li>
+          <li id="ref-4"><span class="ref-num">[4]</span><span>TensorLean (Columbia and CertiK), <a href="https://arxiv.org/abs/2612.05654" target="_blank" rel="noopener noreferrer"><em>TensorLean: Formal Verification of Production GPU Kernels</em></a></span></li>
+          <li id="ref-5"><span class="ref-num">[5]</span><span>Luk Koska, Tom Koska, and Ben Koska, <a href="https://arxiv.org/abs/2611.04447v1" target="_blank" rel="noopener noreferrer"><em>Formalizing PTX in Lean to Prove GPU Kernel Correctness</em></a></span></li>
+          <li id="ref-6"><span class="ref-num">[6]</span><span>Meta / Facebook Research, <a href="https://github.com/facebookresearch/lean_kernel_verify" target="_blank" rel="noopener noreferrer"><code>lean_kernel_verify</code></a></span></li>
+        </ol>
       </article>
     </main>
 
