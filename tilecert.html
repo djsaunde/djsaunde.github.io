@@ -163,7 +163,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <p>All of this compiles into a Lean 4 binary (<code>tilecert-lean</code>). You can point it at compiled PTX, AMDGPU <code>.s</code>, or <code>.ttgir</code>, and it finds each shared memory load or store, works out what address each thread in a warp accesses, and runs the aforementioned hardware checks. Passing <code>--emit-cert Cert.lean</code> also outputs a proof file that Lean's kernel can check independently.</p>
 
-        <h2>Checking the hardware models on the hardware</h2>
+        <h2>Validating the hardware models</h2>
 
         <p>Our proofs are only accurate if our hardware models are, and GPUs are known for having underdocumented behaviors. To check the Lean models, I wrote <a href="https://github.com/djsaunde/tilecert/tree/main/tests/gpu_validation" target="_blank" rel="noopener noreferrer">microbenchmarks</a> and compared TileCert's predictions against <code>ncu</code> and <code>rocprofv3</code> hardware counters across various NVIDIA (Ampere through Blackwell) and AMD (CDNA3 and CDNA4) GPUs, including:</p>
 
@@ -178,12 +178,12 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h3>AMD MI350X (CDNA4) only uses 64 banks for wide accesses</h3>
 
-        <p>Porting kernels from MI300X (CDNA3) to MI350X (CDNA4), one might assume LDS simply doubled from 32 banks to 64 banks across the board. In reality, <code>rocprofv3</code> measurements on MI350X show each 64-thread wavefront runs as two 32-thread halves (<code>lanes 0..31</code>, then <code>lanes 32..63</code>), and the bank count varies with access width:</p>
+        <p>Porting kernels from MI300X (CDNA3) to MI350X (CDNA4), one might assume LDS simply doubled from 32 banks to 64 banks across the board. Measuring bank conflicts with <code>rocprofv3</code> on MI350X shows that each 64-thread wavefront executes in two 32-thread halves (lanes <code>0..31</code>, then <code>32..63</code>), and the number of banks depends on the access width:</p>
 
         <ul>
-          <li><code>b8</code>, <code>b16</code>, <code>b32</code> (1 to 4 bytes per thread) still use 32 banks (<code>word % 32</code>), taking 1 cycle per 32-thread half without collisions.</li>
-          <li>8-byte accesses (<code>b64</code> and the CDNA4 transpose loads <code>ds_read_b64_tr_b*</code>) use 64 banks (<code>word % 64</code>), at 1 cycle per half.</li>
-          <li>12- and 16-byte accesses (<code>b96</code>, <code>b128</code>) use all 64 banks at 2 cycles per batch (32 threads x 4 words = 128 words over 64 banks), so up to 2 words per bank in a batch won't stall.</li>
+          <li><code>b8</code>, <code>b16</code>, and <code>b32</code> (1 to 4 bytes per thread) still map modulo 32 banks (<code>word % 32</code>), with a 1-cycle baseline per 32-thread half.</li>
+          <li><code>b64</code> and the CDNA4 transpose loads (<code>ds_read_b64_tr_b*</code>) map modulo 64 banks (<code>word % 64</code>), with a 1-cycle baseline per half.</li>
+          <li><code>b96</code> and <code>b128</code> map modulo 64 banks with a 2-cycle baseline per half (32 threads x 4 words = 128 words across 64 banks), so up to 2 words per bank in a half do not stall.</li>
         </ul>
 
         <p>As a consequence, a layout that doesn't stall on H100 / B200 / MI300X can still stall on MI350X. For instance, the usual <code>Swizzle&lt;3, 4, 3&gt;</code> is conflict-free on 32-bank GPUs (it only scrambles 3 bits, i.e., 32 banks wide). On MI350X <code>ds_read_b128</code>, half of the 64 banks sit unused while 4 words pile onto each busy bank, which costs 4 stall cycles per wavefront. If you use <code>Swizzle&lt;4, 4, 4&gt;</code> (or Triton's rotating shared layout), all 64 banks get used (2 words per bank) and you get 0 stalls on both MI300X and MI350X.</p>
@@ -201,7 +201,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <p>On AMD, <code>.s</code> assembly is final machine ISA, while on NVIDIA <code>ptxas</code> still compiles PTX to SASS, meaning a PTX rewrite can still end up slower on the GPU.</p>
 
-        <p>For example, on <a href="https://github.com/pytorch/FBGEMM/pull/6979" target="_blank" rel="noopener noreferrer"><code>pytorch/FBGEMM#6979</code></a> (<a href="https://github.com/pytorch/FBGEMM/blob/main/fbgemm_gpu/src/jagged_tensor_ops/jagged_jagged_bmm_forward.cu" target="_blank" rel="noopener noreferrer"><code>jagged_jagged_bmm_forward.cu</code></a>), an initial XOR swizzle removed 99.8% of H100 bank conflicts in <code>ncu</code>, yet runtime regressed slightly (0.994x). Looking at the SASS counters, the total number of shared memory loads had jumped from 3.15M to 6.29M. By XORing bit 0 of the column index, adjacent 32-bit loads lost their 8-byte alignment, so <code>ptxas</code> had to split each <code>LDS.64</code> into two <code>LDS.32</code> instructions. Once we left bit 0 alone, <code>LDS.64</code> came back (still with 0 conflicts) and runtime improved by 1.09x on H100. As a fix on our side, the rewrite synthesizer now keeps vector alignment intact by default, and we added <code>tilecert compare</code> so we can spot load splits before benchmarking.</p>
+        <p>For example, on <a href="https://github.com/pytorch/FBGEMM/pull/6979" target="_blank" rel="noopener noreferrer"><code>pytorch/FBGEMM#6979</code></a> (<a href="https://github.com/pytorch/FBGEMM/blob/main/fbgemm_gpu/src/jagged_tensor_ops/jagged_jagged_bmm_forward.cu" target="_blank" rel="noopener noreferrer"><code>jagged_jagged_bmm_forward.cu</code></a>), an initial XOR swizzle removed 99.8% of H100 bank conflicts in <code>ncu</code>, yet runtime regressed slightly (0.994x). Looking at the SASS counters, the total number of shared memory loads had jumped from 3.15M to 6.29M. By XORing bit 0 of the column index, adjacent 32-bit loads lost their 8-byte alignment, so <code>ptxas</code> had to split each <code>LDS.64</code> into two <code>LDS.32</code> instructions. Keeping bit 0 fixed brought <code>LDS.64</code> back (still 0 conflicts) and sped up H100 by 1.09x. We updated the rewrite synthesizer to preserve vector alignment by default, and added <code>tilecert compare</code> to check for split loads ahead of benchmarking.</p>
 
         <figure>
           <img src="img/tilecert/fbgemm_lds64_split.gif" alt="FBGEMM#6979: preserving bit 0 to keep ptxas LDS.64 vectorization">
@@ -214,14 +214,14 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h3><a href="https://github.com/ggml-org/llama.cpp/pull/34262" target="_blank" rel="noopener noreferrer"><code>llama.cpp#34262</code></a>: power-of-2 shared memory stride for <code>DKQ = 112</code></h3>
 
-        <p>In <a href="https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-cuda/fattn-tile.cuh" target="_blank" rel="noopener noreferrer"><code>ggml/src/ggml-cuda/fattn-tile.cuh</code></a>, tiled flash attention stages K/V tiles in a shared buffer <code>KV_tmp</code> and pads each row by <code>cpy_ne</code> (4 floats) to avoid bank conflicts. For <code>DKQ = 112</code>, <code>nbatch_K</code> is 28 floats; adding 4 floats of padding makes the row stride 32 floats (128 bytes), which lands right on the 32-bank boundary. Because every row maps onto the same bank, H100 saw 102.76M load conflicts and 3.67M store conflicts, and MI350X saw 450.9M LDS conflicts.</p>
+        <p>In <a href="https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-cuda/fattn-tile.cuh" target="_blank" rel="noopener noreferrer"><code>ggml/src/ggml-cuda/fattn-tile.cuh</code></a>, tiled flash attention stages K/V tiles in a shared buffer <code>KV_tmp</code> and pads each row by <code>cpy_ne</code> (4 floats) to avoid bank conflicts. When <code>DKQ = 112</code>, <code>nbatch_K</code> is 28 floats. Adding 4 floats of padding brings the row stride to 32 floats (128 bytes), so every row ends up on the exact same bank! On H100 that caused 102.76M load conflicts and 3.67M store conflicts, and on MI350X it caused 450.9M LDS conflicts.</p>
 
         <figure>
           <img src="img/tilecert/llama_dkq112_padding_trap.gif" alt="llama.cpp#34262 DKQ=112 padding trap">
           <figcaption><a href="https://github.com/ggml-org/llama.cpp/pull/34262" target="_blank" rel="noopener noreferrer"><code>llama.cpp#34262</code></a>: padding 28 floats by +4 lands on 32 floats (128B), colliding on every bank.</figcaption>
         </figure>
 
-        <p>Setting the pad to 0 whenever <code>(nbatch_K + cpy_ne) % 32 == 0</code> leaves the stride at 28 floats (<code>28 mod 32 = -4</code>), which staggers rows across banks and uses less shared memory. On H100 bank conflicts dropped to 0 (and down 96% on MI350X), speeding up <code>DKQ = 112</code> tiled flash attention by 1.38x on H100 and 1.33x on MI350X.</p>
+        <p>Using 0 padding when <code>(nbatch_K + cpy_ne) % 32 == 0</code> keeps the stride at 28 floats (<code>28 mod 32 = -4</code>), so consecutive rows map to different banks and the kernel uses less shared memory. On H100, bank conflicts dropped to 0 (1.38x speedup for <code>DKQ = 112</code> tiled flash attention), and on MI350X they dropped by 96% (1.33x speedup).</p>
 
         <h3><a href="https://github.com/ROCm/aiter/pull/9332" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9332</code></a> and <a href="https://github.com/ROCm/aiter/pull/9318" target="_blank" rel="noopener noreferrer"><code>#9318</code></a>: XOR swizzles and a silent <code>NaN</code></h3>
 
@@ -234,11 +234,11 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h3><a href="https://github.com/Dao-AILab/quack/pull/288" target="_blank" rel="noopener noreferrer"><code>Dao-AILab/quack#288</code></a> and <a href="https://github.com/pytorch/pytorch/pull/209355" target="_blank" rel="noopener noreferrer"><code>pytorch/pytorch#209355</code></a>: parametric verification</h3>
 
-        <p>In <a href="https://github.com/Dao-AILab/quack/blob/main/quack/transform/hadamard.py" target="_blank" rel="noopener noreferrer"><code>quack/transform/hadamard.py</code></a>, the CuTeDSL Hadamard transform set its shared memory swizzle shift to <code>bit_shift - log_vecsize</code>. At <code>N = 256</code> and <code>N = 512</code>, <code>bit_shift &lt; 5</code>, so the swizzle failed to span all 32 banks. Using <code>5 - log_vecsize</code> cut H100 bank conflicts by &gt;95% (1.22x faster for <code>N = 256</code>, 1.06x for <code>N = 512</code>).</p>
+        <p>In <a href="https://github.com/Dao-AILab/quack/blob/main/quack/transform/hadamard.py" target="_blank" rel="noopener noreferrer"><code>quack/transform/hadamard.py</code></a>, the CuTeDSL Hadamard transform used <code>bit_shift - log_vecsize</code> for its shared memory swizzle shift. For <code>N = 256</code> and <code>N = 512</code>, <code>bit_shift &lt; 5</code>, meaning the swizzle did not cover all 32 banks. Changing it to <code>5 - log_vecsize</code> reduced H100 bank conflicts by &gt;95% (1.22x speedup for <code>N = 256</code>, 1.06x for <code>N = 512</code>).</p>
 
-        <p>A subsequent commit in <code>quack</code> capped the swizzle bits with <code>min(..., 3)</code> for <code>N = 16384</code>, which our PTX check missed because only <code>N = 256..2048</code> got compiled in that build. To handle shapes that aren't instantiated ahead of time, we built <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/Parametric.lean" target="_blank" rel="noopener noreferrer">parametric verification</a> into TileCert, so it can prove swizzle / padding rules over all tile sizes, sweep parameter grids before compiling, and work out what stride / alignment constraints runtime kernel arguments need in order to be conflict-free.</p>
+        <p>A later commit in <code>quack</code> capped the swizzle bits at <code>min(..., 3)</code> for <code>N = 16384</code>, which our PTX audit missed because only <code>N = 256..2048</code> were compiled in that build. Because of this, we added <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/Parametric.lean" target="_blank" rel="noopener noreferrer">parametric verification</a> to TileCert. It checks swizzle and padding rules for arbitrary tile sizes (and sweeps parameter grids without compiling every configuration), and it can infer the stride or alignment assumptions on runtime kernel arguments required for conflict-free accesses.</p>
 
-        <p>With that parametric pass enabled on the same repos, TileCert flagged a 2-way <code>int64_t</code> bank conflict in PyTorch's CUDA <code>cummax</code>/<code>cummin</code> scan (<a href="https://github.com/pytorch/pytorch/blob/main/aten/src/ATen/native/cuda/ScanUtils.cuh" target="_blank" rel="noopener noreferrer"><code>ScanUtils.cuh</code></a>, <a href="https://github.com/pytorch/pytorch/pull/209355" target="_blank" rel="noopener noreferrer"><code>pytorch/pytorch#209355</code></a>). Replacing the shared memory Sklansky loop with a register warp-shuffle scan sped up H100 by 1.26x to 2.23x on all shapes and dtypes we tested.</p>
+        <p>Running the parametric pass on the same set of repos found a 2-way <code>int64_t</code> bank conflict in PyTorch's CUDA <code>cummax</code> / <code>cummin</code> scan (<a href="https://github.com/pytorch/pytorch/blob/main/aten/src/ATen/native/cuda/ScanUtils.cuh" target="_blank" rel="noopener noreferrer"><code>ScanUtils.cuh</code></a>, <a href="https://github.com/pytorch/pytorch/pull/209355" target="_blank" rel="noopener noreferrer"><code>pytorch/pytorch#209355</code></a>). Replacing the shared memory Sklansky loop with a register warp-shuffle scan gave a 1.26x to 2.23x speedup on H100 across all shapes and dtypes we benchmarked.</p>
 
         <figure>
           <img src="img/tilecert/pytorch_scan_h100_speedup.png" alt="pytorch/pytorch#209355: H100 speedup across shapes and dtypes for torch.cummax">
@@ -247,13 +247,13 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>Scope and limitations</h2>
 
-        <p>TileCert only covers memory layouts, bank conflicts, and descriptors (properties we can check without per-kernel specs). It does not prove functional equivalence or floating point accuracy (for per-kernel functional proofs, see TensorLean <a class="ref-link" href="#ref-2">[2]</a> and Koska et al. <a class="ref-link" href="#ref-3">[3]</a>), nor multi-warp <code>mbarrier</code> / deadlock freedom (see Meta's <code>lean_kernel_verify</code> <a class="ref-link" href="#ref-4">[4]</a>). On NVIDIA, <code>ptxas</code> is closed-source and lowers to undocumented SASS, so whatever it does during lowering is outside our Lean model. Also, extra ALU instructions or register pressure can cancel out a bank conflict fix, so one should still benchmark fixes on hardware before opening a PR.</p>
+        <p>TileCert only checks memory layouts, bank conflicts, and hardware descriptors, i.e., properties that do not require writing a per-kernel specification. It does not prove functional correctness or floating point accuracy (see TensorLean <a class="ref-link" href="#ref-2">[2]</a> and Koska et al. <a class="ref-link" href="#ref-3">[3]</a> for per-kernel functional proofs), and it does not verify multi-warp <code>mbarrier</code> synchronization or deadlock freedom (see Meta's <code>lean_kernel_verify</code> <a class="ref-link" href="#ref-4">[4]</a>).</p>
+
+        <p>On NVIDIA GPUs, <code>ptxas</code> is closed-source and lowers PTX to undocumented SASS, so any transformations it makes are outside our Lean model. In addition, adding extra ALU instructions or increasing register usage can outweigh a bank conflict fix, so we still benchmark every change on a GPU before submitting a PR.</p>
 
         <h2>Usage</h2>
 
-        <p>All of the code, Lean proofs, counter captures (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>), and the list of upstream PRs (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>) are at <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">github.com/djsaunde/tilecert</a>.</p>
-
-        <p>Building from source and auditing a kernel:</p>
+        <p>The code, Lean proofs, hardware counter data (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>), and full list of upstream PRs (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>) are on GitHub at <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">github.com/djsaunde/tilecert</a>. You can build <code>tilecert-lean</code> from source and run it on a PTX file like this:</p>
 
         <pre><code>git clone https://github.com/djsaunde/tilecert
 cd tilecert
@@ -262,24 +262,24 @@ LEAN_NUM_THREADS=2 lake build
 .lake/build/bin/tilecert-lean audit-ptx kernel.ptx --arch sm_90a --suggest-fix
 # Optional: add --emit-cert Cert.lean and run `lake env lean Cert.lean`</code></pre>
 
-        <p>Alternatively, grab a prebuilt Linux <code>x86_64</code> <code>tilecert-lean</code> binary from the <a href="https://github.com/djsaunde/tilecert/releases" target="_blank" rel="noopener noreferrer">releases page</a> to check <code>.ptx</code> / AMDGPU <code>.s</code> / <code>.ttgir</code> files:</p>
+        <p>There is also a prebuilt Linux <code>x86_64</code> binary on the <a href="https://github.com/djsaunde/tilecert/releases" target="_blank" rel="noopener noreferrer">releases page</a> for auditing <code>.ptx</code>, AMDGPU <code>.s</code>, or <code>.ttgir</code> files without installing Lean:</p>
 
         <pre><code>curl -fsSL https://github.com/djsaunde/tilecert/releases/latest/download/tilecert-lean-linux-x86_64.tar.gz | tar -xz
 ./tilecert-lean audit-ptx kernel.ptx --arch sm_90a --suggest-fix</code></pre>
 
-        <p>For CI on CPU runners, you can use the <a href="https://github.com/marketplace/actions/tilecert-gpu-memory-layout-verifier" target="_blank" rel="noopener noreferrer">GitHub Action</a>, which downloads the binary and checks <code>.ptx</code> / AMDGPU <code>.s</code> / <code>.ttgir</code> (as well as <code>.cu</code> / <code>.hip</code> sources and <code>.so</code> / <code>.cubin</code> / <code>.hsaco</code> binaries when CUDA or ROCm tools are installed):</p>
+        <p>For CI without GPU runners, we published a <a href="https://github.com/marketplace/actions/tilecert-gpu-memory-layout-verifier" target="_blank" rel="noopener noreferrer">GitHub Action</a> that downloads the binary and checks <code>.ptx</code>, AMDGPU <code>.s</code>, and <code>.ttgir</code> (as well as <code>.cu</code> / <code>.hip</code> sources and <code>.so</code> / <code>.cubin</code> / <code>.hsaco</code> binaries when CUDA or ROCm tools are available):</p>
 
         <pre><code>- uses: djsaunde/tilecert@v0
   with:
     files: 'build/**/*.ptx build/**/*.s build/**/*.ttgir'
     # Optional: pass baseline: tilecert-baseline.json to gate only on new findings</code></pre>
 
-        <p><code>arch</code> defaults to <code>auto</code> (using <code>.target</code> in PTX and <code>.amdgcn_target</code> in AMDGPU <code>.s</code>). By default, it skips vendor library kernels (CUB, Thrust, hipCUB, rocPRIM) so reports only include your own code, limits bank conflict warnings to loops (ignoring one-off setup / teardown), and adds inline annotations on pull request diffs:</p>
+        <p><code>arch</code> defaults to <code>auto</code> (it reads <code>.target</code> from PTX and <code>.amdgcn_target</code> from AMDGPU <code>.s</code>). Vendor library kernels (CUB, Thrust, hipCUB, rocPRIM) are skipped so only your own code is checked, and bank conflicts are only reported inside loops (not one-off setup or teardown). Any findings show up as inline annotations on PR diffs:</p>
 
         <pre><code>TileCert Audit FAIL: files=1 sites=4/4 new=1 resolved=0 unchanged=0
 ::warning file=kernels/attn.cu,line=142,title=TileCert: bank_conflict::[attn_tile] 8-way bank conflict at `ld.shared.f32` (stalls=7) | suggested fix: Swizzle&lt;3, 4, 3&gt;</code></pre>
 
-        <p>If you maintain a CUDA / HIP / Triton repo, try running <code>tilecert-lean</code> on your kernels or adding the GitHub Action to your CI. Feedback, bug reports, additional architecture models, and PRs are always welcome on <a href="https://github.com/djsaunde/tilecert/issues" target="_blank" rel="noopener noreferrer">GitHub</a>!</p>
+        <p>If you maintain a CUDA, HIP, or Triton repo, try running <code>tilecert-lean</code> on your kernels or adding the GitHub Action to CI. Feedback and contributions (bug reports, new GPU architecture models, etc.) are very welcome on <a href="https://github.com/djsaunde/tilecert/issues" target="_blank" rel="noopener noreferrer">GitHub</a>!</p>
 
         <h2>References</h2>
 
