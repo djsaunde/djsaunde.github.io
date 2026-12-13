@@ -203,9 +203,9 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>OSS worked examples</h2>
 
-        <p>After calibrating the hardware models, I ran <code>tilecert-lean</code> across 46 open-source GPU repositories (compiling and auditing on Modal CPU workers, then verifying fixes on H100, B200, MI300X, and MI350X GPUs). Below are three examples where the static audit caught bugs or speedups.</p>
+        <p>After calibrating the hardware models, I ran <code>tilecert-lean</code> across 46 open-source GPU repositories (compiling and auditing on CPU, then verifying fixes on H100, B200, MI300X, and MI350X GPUs), resulting in 45 upstream PRs at the time of writing (3 merged, 4 approved, and 38 open; full list in <a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>). Below are three examples where the static audit caught bugs or speedups.</p>
 
-        <h3><a href="https://github.com/ggml-org/llama.cpp/pull/34262" target="_blank" rel="noopener noreferrer"><code>llama.cpp#34262</code></a>: padding that accidentally landed on a power of 2</h3>
+        <h3><a href="https://github.com/ggml-org/llama.cpp/pull/34262" target="_blank" rel="noopener noreferrer"><code>llama.cpp#34262</code></a>: power-of-2 shared memory stride for <code>DKQ = 112</code></h3>
 
         <p>In <a href="https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-cuda/fattn-tile.cuh" target="_blank" rel="noopener noreferrer"><code>ggml/src/ggml-cuda/fattn-tile.cuh</code></a>, tiled flash attention stages K/V tiles in a shared buffer <code>KV_tmp</code> and pads each row by <code>cpy_ne</code> (4 floats) to avoid bank conflicts. For <code>DKQ = 112</code>, the tile chunk width <code>nbatch_K</code> is 28 floats. Adding 4 floats of padding bumped the stride from 28 to 32 floats (128 bytes), an exact multiple of the 32 shared-memory banks. As a result, every row mapped back onto the same bank, producing 102.76M load conflicts and 3.67M store conflicts on H100 (and 450.9M LDS conflicts on MI350X).</p>
 
