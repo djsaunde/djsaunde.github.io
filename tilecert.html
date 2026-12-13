@@ -120,7 +120,7 @@
 
         <p>With the recent hype around the <a href="https://github.com/leanprover/lean4" target="_blank" rel="noopener noreferrer">Lean</a> programming language and <a href="https://en.wikipedia.org/wiki/Proof_assistant" target="_blank" rel="noopener noreferrer">formalization</a>, it is natural to ask what parts of GPU programming you can verify without writing a full functional correctness proof for every kernel.</p>
 
-        <p>A clean starting point is CuTe's layout algebra <a class="ref-link" href="#ref-1">[1]</a> (formalized in <em>CuTe Layout Representation and Algebra</em> <a class="ref-link" href="#ref-2">[2]</a>). Underneath CuTe's C++ templates, a tile layout is a small finite integer function mapping multidimensional coordinates to flat memory offsets via shapes and strides, and a shared-memory swizzle <code>Swizzle&lt;B, M, S&gt;</code> is an XOR on a narrow bit window:</p>
+        <p>A clean starting point is <a href="https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/cute/01_layout.md" target="_blank" rel="noopener noreferrer">CuTe's layout algebra</a> (formalized in <em>CuTe Layout Representation and Algebra</em> <a class="ref-link" href="#ref-1">[1]</a>). Underneath CuTe's C++ templates, a tile layout is a small finite integer function mapping multidimensional coordinates to flat memory offsets via shapes and strides, and a shared-memory swizzle <code>Swizzle&lt;B, M, S&gt;</code> is an XOR on a narrow bit window:</p>
 
         <pre><code>bit_msk  = (1 &lt;&lt; B) - 1               // B-bit mask of XOR bits
 yyy_msk  = bit_msk &lt;&lt; (M + max(0, S)) // place mask above M base bits
@@ -134,7 +134,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <p>I started by formalizing CuTe's core operations in Lean 4 (<code>idx2crd</code>, <code>crd2idx</code>, <code>coalesce</code>, partial <code>compose</code>, <code>complement</code>, <code>left_inverse</code>, <code>right_inverse</code>, <code>Swizzle</code>, <code>ComposedLayout</code>, <code>upcast</code>, and <code>downcast</code>), using only Lean's core <code>Init</code> and <code>Std</code> libraries, and checking every operation's outputs against NVIDIA's <code>pycute</code> and C++20 CUTLASS on thousands of test layouts.</p>
 
-        <p>To illustrate the kind of property this checks: GPU shared memory is split into 32 4-byte banks, and if multiple threads in a warp access different 4-byte words that land in the same bank, the hardware serializes those accesses into extra cycles (a <a href="https://modal.com/gpu-glossary/perf/bank-conflict" target="_blank" rel="noopener noreferrer">bank conflict</a> <a class="ref-link" href="#ref-3">[3]</a>). A common fix is to XOR the column bits with the row bits (<code>phys_col = col ^ row</code>), which permutes each row so that a column load spreads across distinct banks instead of piling onto Bank 0:</p>
+        <p>To illustrate the kind of property this checks: GPU shared memory is split into 32 4-byte banks, and if multiple threads in a warp access different 4-byte words that land in the same bank, the hardware serializes those accesses into extra cycles (a <a href="https://modal.com/gpu-glossary/perf/bank-conflict" target="_blank" rel="noopener noreferrer">bank conflict</a> <a class="ref-link" href="#ref-2">[2]</a>). A common fix is to XOR the column bits with the row bits (<code>phys_col = col ^ row</code>), which permutes each row so that a column load spreads across distinct banks instead of piling onto Bank 0:</p>
 
         <figure>
           <img src="img/tilecert/swizzle_banks.gif" alt="Shared-memory bank conflicts before and after XOR swizzling">
@@ -224,7 +224,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>Scope and limitations</h2>
 
-        <p>TileCert is intentionally limited to memory layout, bank conflict, and descriptor checks that require no per-kernel specification. It does not prove functional equivalence or floating point accuracy (projects like TensorLean <a class="ref-link" href="#ref-4">[4]</a> and Koska et al. <a class="ref-link" href="#ref-5">[5]</a> work on full functional verification from per-kernel specs), and it does not verify arbitrary multi-warp <code>mbarrier</code> protocols or deadlock freedom (Meta's <code>lean_kernel_verify</code> <a class="ref-link" href="#ref-6">[6]</a> is a good complement there). On NVIDIA, <code>ptxas</code> lowering is still outside the formal model, and removing bank conflicts can occasionally be outweighed by extra ALU instructions or register pressure, so one should still benchmark every fix on hardware before opening a PR.</p>
+        <p>TileCert is intentionally limited to memory layout, bank conflict, and descriptor checks that require no per-kernel specification. It does not prove functional equivalence or floating point accuracy (projects like TensorLean <a class="ref-link" href="#ref-3">[3]</a> and Koska et al. <a class="ref-link" href="#ref-4">[4]</a> work on full functional verification from per-kernel specs), and it does not verify arbitrary multi-warp <code>mbarrier</code> protocols or deadlock freedom (Meta's <code>lean_kernel_verify</code> <a class="ref-link" href="#ref-5">[5]</a> is a good complement there). On NVIDIA, <code>ptxas</code> lowering is still outside the formal model, and removing bank conflicts can occasionally be outweighed by extra ALU instructions or register pressure, so one should still benchmark every fix on hardware before opening a PR.</p>
 
         <h2>Usage</h2>
 
@@ -253,12 +253,11 @@ lake env lean Cert.lean</code></pre>
         <h2>References</h2>
 
         <ol class="references">
-          <li id="ref-1"><span class="ref-num">[1]</span><span>NVIDIA CUTLASS, <a href="https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/cute/01_layout.md" target="_blank" rel="noopener noreferrer"><em>CuTe Layout documentation</em></a></span></li>
-          <li id="ref-2"><span class="ref-num">[2]</span><span>Cris Cecka (NVIDIA), <a href="https://arxiv.org/abs/2603.02298" target="_blank" rel="noopener noreferrer"><em>CuTe Layout Representation and Algebra</em></a></span></li>
-          <li id="ref-3"><span class="ref-num">[3]</span><span>Modal, <a href="https://modal.com/gpu-glossary" target="_blank" rel="noopener noreferrer"><em>GPU Glossary</em></a></span></li>
-          <li id="ref-4"><span class="ref-num">[4]</span><span>TensorLean (Columbia and CertiK), <a href="https://arxiv.org/abs/2612.05654" target="_blank" rel="noopener noreferrer"><em>TensorLean: Formal Verification of Production GPU Kernels</em></a></span></li>
-          <li id="ref-5"><span class="ref-num">[5]</span><span>Luk Koska, Tom Koska, and Ben Koska, <a href="https://arxiv.org/abs/2611.04447v1" target="_blank" rel="noopener noreferrer"><em>Formalizing PTX in Lean to Prove GPU Kernel Correctness</em></a></span></li>
-          <li id="ref-6"><span class="ref-num">[6]</span><span>Meta / Facebook Research, <a href="https://github.com/facebookresearch/lean_kernel_verify" target="_blank" rel="noopener noreferrer"><code>lean_kernel_verify</code></a></span></li>
+          <li id="ref-1"><span class="ref-num">[1]</span><span>Cris Cecka (NVIDIA), <a href="https://arxiv.org/abs/2603.02298" target="_blank" rel="noopener noreferrer"><em>CuTe Layout Representation and Algebra</em></a></span></li>
+          <li id="ref-2"><span class="ref-num">[2]</span><span>Modal, <a href="https://modal.com/gpu-glossary" target="_blank" rel="noopener noreferrer"><em>GPU Glossary</em></a></span></li>
+          <li id="ref-3"><span class="ref-num">[3]</span><span>TensorLean (Columbia and CertiK), <a href="https://arxiv.org/abs/2612.05654" target="_blank" rel="noopener noreferrer"><em>TensorLean: Formal Verification of Production GPU Kernels</em></a></span></li>
+          <li id="ref-4"><span class="ref-num">[4]</span><span>Luk Koska, Tom Koska, and Ben Koska, <a href="https://arxiv.org/abs/2611.04447v1" target="_blank" rel="noopener noreferrer"><em>Formalizing PTX in Lean to Prove GPU Kernel Correctness</em></a></span></li>
+          <li id="ref-5"><span class="ref-num">[5]</span><span>Meta / Facebook Research, <a href="https://github.com/facebookresearch/lean_kernel_verify" target="_blank" rel="noopener noreferrer"><code>lean_kernel_verify</code></a></span></li>
         </ol>
       </article>
     </main>
