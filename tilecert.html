@@ -163,7 +163,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <p>All of this compiles into a Lean 4 binary (<code>tilecert-lean</code>). You can point it at compiled PTX, AMDGPU <code>.s</code>, or <code>.ttgir</code>, and it finds each shared memory load or store, works out what address each thread in a warp accesses, and runs the aforementioned hardware checks. Passing <code>--emit-cert Cert.lean</code> also outputs a proof file that Lean's kernel can check independently.</p>
 
-        <h2>Checking the hardware models... on the hardware</h2>
+        <h2>Checking the hardware models on the hardware</h2>
 
         <p>Our proofs are only accurate if our hardware models are, and GPUs are known for having underdocumented behaviors. To check the Lean models, I wrote <a href="https://github.com/djsaunde/tilecert/tree/main/tests/gpu_validation" target="_blank" rel="noopener noreferrer">microbenchmarks</a> and compared TileCert's predictions against <code>ncu</code> and <code>rocprofv3</code> hardware counters across various NVIDIA (Ampere through Blackwell) and AMD (CDNA3 and CDNA4) GPUs, including:</p>
 
@@ -174,7 +174,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           <li>Global memory coalescing</li>
         </ul>
 
-        <p>We recorded our findings in <a href="https://github.com/djsaunde/tilecert/blob/main/docs/SILICON_HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/SILICON_HARDWARE_MODELS.md</code></a>. As a bonus, running these measurements helped us see where certain assumptions (and a bit of online folklore) were wrong.</p>
+        <p>We recorded our findings in <a href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>. As a bonus, running these measurements helped us see where certain assumptions (and a bit of online folklore) were wrong.</p>
 
         <h3>AMD MI350X (CDNA4) only uses 64 banks for wide accesses</h3>
 
@@ -251,7 +251,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>Usage</h2>
 
-        <p>All of the code, Lean proofs, counter captures (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/SILICON_HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/SILICON_HARDWARE_MODELS.md</code></a>), and the list of upstream PRs (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>) are at <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">github.com/djsaunde/tilecert</a>.</p>
+        <p>All of the code, Lean proofs, counter captures (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>), and the list of upstream PRs (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>) are at <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">github.com/djsaunde/tilecert</a>.</p>
 
         <p>Building from source and auditing a kernel:</p>
 
