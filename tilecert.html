@@ -272,6 +272,8 @@ LEAN_NUM_THREADS=2 lake build
 
         <p>By default, <code>arch</code> is <code>auto</code> (detecting <code>.target</code> in PTX and <code>.amdgcn_target</code> in AMDGPU <code>.s</code>). The action also filters out vendor library kernels (such as CUB, Thrust, hipCUB, and rocPRIM) so reports stay scoped to your own code, limits bank conflict findings to accesses inside loops rather than one-off setup or teardown code, and attaches findings directly to the relevant source lines on GitHub pull requests.</p>
 
+        <p>If you maintain a CUDA, HIP, or Triton codebase, try adding <code>tilecert-lean</code> or the GitHub Action (in diff-only baseline mode) to your repository. Feedback, bug reports, new architecture models, and contributions are welcome on <a href="https://github.com/djsaunde/tilecert/issues" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
+
         <h2>References</h2>
 
         <ol class="references">
