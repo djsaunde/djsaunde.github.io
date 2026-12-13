@@ -31,12 +31,6 @@
       margin-bottom: 6px;
     }
 
-    article hr {
-      border: none;
-      border-top: 1px solid var(--border);
-      margin: 32px 0;
-    }
-
     article code {
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.86em;
@@ -136,8 +130,6 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <p>Once those hardware models exist in Lean, you can turn the same machinery around and point it directly at compiled NVIDIA <a href="https://modal.com/gpu-glossary/device-software/parallel-thread-execution" target="_blank" rel="noopener noreferrer">PTX</a>, AMD AMDGPU assembly, and Triton <code>.ttgir</code>, checking on-chip memory layouts (shared memory / LDS, Blackwell TMEM, tensor-core descriptors) and global-memory coalescing for arbitrary CUDA, HIP, and Triton kernels even if they are not written in CuTe. That is the idea behind <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">TileCert</a>.</p>
 
-        <hr>
-
         <h2>Starting from CuTe</h2>
 
         <p>I started by formalizing CuTe's core operations in Lean 4 (<code>idx2crd</code>, <code>crd2idx</code>, <code>coalesce</code>, partial <code>compose</code>, <code>complement</code>, <code>left_inverse</code>, <code>right_inverse</code>, <code>Swizzle</code>, <code>ComposedLayout</code>, <code>upcast</code>, and <code>downcast</code>), using only Lean's core <code>Init</code> and <code>Std</code> libraries, and checking every operation's outputs against NVIDIA's <code>pycute</code> and C++20 CUTLASS on thousands of test layouts.</p>
@@ -164,8 +156,6 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         <p>Supporting kernels across both NVIDIA and AMD meant generalizing past CuTe's integer layouts in a few directions. First, I added <a href="https://en.wikipedia.org/wiki/GF(2)" target="_blank" rel="noopener noreferrer">GF(2)</a> <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/LinearLayout.lean" target="_blank" rel="noopener noreferrer">linear layouts</a> (linear maps over bit vectors, which unify CuTe swizzles with Triton's and AMD's rotating shared-memory encodings). Second, I modeled the hardware-specific layout rules that show up on Hopper and Blackwell, including 64-bit <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/DescriptorModel.lean" target="_blank" rel="noopener noreferrer">TMA and <code>wgmma</code> descriptors</a>, Blackwell <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/TmemModel.lean" target="_blank" rel="noopener noreferrer"><code>tcgen05</code> tensor-memory (<code>128x512</code>) packing</a>, and <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/BlockScaledModel.lean" target="_blank" rel="noopener noreferrer">MXFP8/NVFP4 block-scaled scale-factor layouts</a>. Third, I added a <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/OptimizerModel.lean" target="_blank" rel="noopener noreferrer">rewrite synthesizer</a> that searches for conflict-free XOR swizzles or row padding.</p>
 
         <p>All of this compiles into a native Lean 4 binary (<code>tilecert-lean</code>). You can point it at compiled PTX, AMDGPU <code>.s</code>, or <code>.ttgir</code>, and it traces each shared-memory instruction back to its address expression and runs the hardware checks without Python in the trusted computing base. Passing <code>--emit-cert Cert.lean</code> outputs a standalone Lean 4 file that <code>lake env lean</code> can check independently.</p>
-
-        <hr>
 
         <h2>Checking the hardware models... on the hardware</h2>
 
@@ -205,8 +195,6 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           <figcaption><a href="https://github.com/pytorch/FBGEMM/pull/6979" target="_blank" rel="noopener noreferrer"><code>pytorch/FBGEMM#6979</code></a>: preserving bit 0 keeps <code>ptxas</code> <code>LDS.64</code> vectorization intact.</figcaption>
         </figure>
 
-        <hr>
-
         <h2>OSS worked examples</h2>
 
         <p>After calibrating the hardware models, I ran <code>tilecert-lean</code> across 46 open-source GPU repositories (compiling and auditing on Modal CPU workers, then verifying fixes on H100, B200, MI300X, and MI350X GPUs). Below are three examples where the static audit caught bugs or speedups.</p>
@@ -233,8 +221,6 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         <p>A follow-up commit capped the swizzle bits with <code>min(..., 3)</code> for <code>N = 16384</code>, a shape that auditing compiled PTX missed because only <code>N = 256..2048</code> were instantiated in that build. That motivated adding parametric verification to TileCert: proving swizzle and padding rules for all tile sizes at once, checking full parameter grids before compilation, and inferring the exact stride or alignment conditions under which runtime kernel arguments stay conflict-free.</p>
 
         <p>Running the parametric pass over the same repos flagged an unfixed 2-way <code>int64_t</code> shared-memory bank conflict in PyTorch's CUDA <code>cummax</code>/<code>cummin</code> scan (<code>ScanUtils.cuh</code>, <a href="https://github.com/pytorch/pytorch/pull/209355" target="_blank" rel="noopener noreferrer"><code>pytorch/pytorch#209355</code></a>); replacing the shared-memory Sklansky loop with a register warp-shuffle scan sped up H100 by 1.26x to 2.23x across all tested shapes and dtypes.</p>
-
-        <hr>
 
         <h2>Scope and limitations</h2>
 
@@ -263,8 +249,6 @@ lake env lean Cert.lean</code></pre>
     # Optional: pass baseline: tilecert-baseline.json to gate only on new findings</code></pre>
 
         <p>By default, <code>arch</code> is <code>auto</code> (detecting <code>.target</code> in PTX and <code>.amdgcn_target</code> in AMDGPU <code>.s</code>). The action also filters out vendor library kernels (such as CUB, Thrust, hipCUB, and rocPRIM) so reports stay scoped to your own code, limits bank-conflict findings to accesses inside loops rather than one-off setup or teardown code, and attaches findings directly to the relevant source lines on GitHub pull requests.</p>
-
-        <hr>
 
         <h2>References</h2>
 
