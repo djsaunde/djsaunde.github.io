@@ -222,14 +222,14 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>Usage</h2>
 
-        <p>If you want to run TileCert in CI without installing Lean or needing a GPU runner, there is a GitHub Action that downloads the prebuilt <code>v0.2.1</code> <code>tilecert-lean</code> binary (verified against <code>SHA256SUMS.txt</code>) and audits <code>.ptx</code>, AMDGPU <code>.s</code>, <code>.ttgir</code>, <code>.cu</code>/<code>.hip</code>, <code>.tilecert-grid.json</code>, or compiled <code>.so</code>/<code>.cubin</code>/<code>.hsaco</code> artifacts:</p>
+        <p>If you want to run TileCert in CI without installing Lean or needing a GPU runner, there is a GitHub Action that downloads a prebuilt <code>tilecert-lean</code> binary (verified against <code>SHA256SUMS.txt</code>) and audits <code>.ptx</code>, AMDGPU <code>.s</code>, <code>.ttgir</code>, <code>.cu</code>/<code>.hip</code>, <code>.tilecert-grid.json</code>, or compiled <code>.so</code>/<code>.cubin</code>/<code>.hsaco</code> artifacts:</p>
 
         <pre><code>- uses: djsaunde/tilecert@v0
   with:
     files: 'build/**/*.ptx build/**/*.s build/**/*.ttgir'
     # Optional: pass baseline: tilecert-baseline.json to gate only on new findings</code></pre>
 
-        <p>By default <code>arch</code> is <code>auto</code> (detecting <code>.target</code> in PTX and defaulting to <code>gfx950</code> for <code>.s</code>), it skips third-party headers, focuses on hot loops, and posts inline PR annotations. Or you can download the binary directly from the <a href="https://github.com/djsaunde/tilecert/releases/tag/v0.2.1" target="_blank" rel="noopener noreferrer">v0.2.1 release</a> or build from source:</p>
+        <p>By default, <code>arch</code> is <code>auto</code> (detecting <code>.target</code> in PTX and <code>.amdgcn_target</code> in AMDGPU <code>.s</code>). The action also filters out vendor library kernels (such as CUB, Thrust, hipCUB, and rocPRIM) so reports stay scoped to your own code, limits bank-conflict findings to accesses inside loops rather than one-off setup or teardown code, and attaches findings directly to the relevant source lines on GitHub pull requests. You can also download the binary directly from the <a href="https://github.com/djsaunde/tilecert/releases" target="_blank" rel="noopener noreferrer">releases page</a> or build from source:</p>
 
         <pre><code>git clone https://github.com/djsaunde/tilecert
 cd tilecert
