@@ -261,7 +261,7 @@ LEAN_NUM_THREADS=2 lake build
 .lake/build/bin/tilecert-lean audit-ptx kernel.ptx --arch sm_90a --suggest-fix
 # Optional: add --emit-cert Cert.lean and run `lake env lean Cert.lean`</code></pre>
 
-        <p>If you prefer not to install Lean, you can download a prebuilt Linux <code>x86_64</code> <code>tilecert-lean</code> binary from the <a href="https://github.com/djsaunde/tilecert/releases" target="_blank" rel="noopener noreferrer">releases page</a> to audit <code>.ptx</code>, AMDGPU <code>.s</code>, or <code>.ttgir</code> files directly:</p>
+        <p>You can also download a prebuilt Linux <code>x86_64</code> <code>tilecert-lean</code> binary from the <a href="https://github.com/djsaunde/tilecert/releases" target="_blank" rel="noopener noreferrer">releases page</a> to audit <code>.ptx</code>, AMDGPU <code>.s</code>, or <code>.ttgir</code> files directly:</p>
 
         <pre><code>curl -fsSL https://github.com/djsaunde/tilecert/releases/latest/download/tilecert-lean-linux-x86_64.tar.gz | tar -xz
 ./tilecert-lean audit-ptx kernel.ptx --arch sm_90a --suggest-fix</code></pre>
