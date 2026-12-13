@@ -118,7 +118,7 @@
         <h1>Verifying GPU Memory Layouts in Lean 4</h1>
         <div class="post-meta">Dan Saunders &middot; Draft</div>
 
-        <p>With the recent hype around the <a href="https://github.com/leanprover/lean4" target="_blank" rel="noopener noreferrer">Lean</a> programming language and <a href="https://en.wikipedia.org/wiki/Proof_assistant" target="_blank" rel="noopener noreferrer">formalization</a>, it is natural to ask what parts of GPU programming you can verify without writing a full functional correctness proof for every kernel.</p>
+        <p>With the recent hype around the <a href="https://github.com/leanprover/lean4" target="_blank" rel="noopener noreferrer">Lean</a> programming language and <a href="https://en.wikipedia.org/wiki/Proof_assistant" target="_blank" rel="noopener noreferrer">formalization</a>, it is natural to question which parts of GPU kernels you can verify without writing a correctness proof for every kernel.</p>
 
         <p>A clean starting point is <a href="https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/cute/01_layout.md" target="_blank" rel="noopener noreferrer">CuTe's layout algebra</a> (formalized in <em>CuTe Layout Representation and Algebra</em> <a class="ref-link" href="#ref-1">[1]</a>). Underneath CuTe's C++ templates, a tile layout is a small finite integer function mapping multidimensional coordinates to flat memory offsets via shapes and strides, and a shared memory swizzle <code>Swizzle&lt;B, M, S&gt;</code> is an XOR on a narrow bit window:</p>
 
