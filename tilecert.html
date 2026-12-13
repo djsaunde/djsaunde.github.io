@@ -270,9 +270,12 @@ LEAN_NUM_THREADS=2 lake build
     files: 'build/**/*.ptx build/**/*.s build/**/*.ttgir'
     # Optional: pass baseline: tilecert-baseline.json to gate only on new findings</code></pre>
 
-        <p>By default, <code>arch</code> is <code>auto</code> (detecting <code>.target</code> in PTX and <code>.amdgcn_target</code> in AMDGPU <code>.s</code>). The action also filters out vendor library kernels (such as CUB, Thrust, hipCUB, and rocPRIM) so reports stay scoped to your own code, limits bank conflict findings to accesses inside loops rather than one-off setup or teardown code, and attaches findings directly to the relevant source lines on GitHub pull requests.</p>
+        <p>By default, <code>arch</code> is <code>auto</code> (detecting <code>.target</code> in PTX and <code>.amdgcn_target</code> in AMDGPU <code>.s</code>). The action also filters out vendor library kernels (such as CUB, Thrust, hipCUB, and rocPRIM) so reports stay scoped to your own code, limits bank conflict findings to accesses inside loops rather than one-off setup or teardown code, and attaches findings directly to the relevant source lines on GitHub pull requests:</p>
 
-        <p>If you maintain a CUDA, HIP, or Triton codebase, try running <code>tilecert-lean</code> on your kernels or adding the GitHub Action (in diff-only baseline mode) to your repository. Feedback, bug reports, new architecture models, and contributions are welcome on <a href="https://github.com/djsaunde/tilecert/issues" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
+        <pre><code>TileCert Audit FAIL: files=1 sites=4/4 new=1 resolved=0 unchanged=0
+::warning file=kernels/attn.cu,line=142,title=TileCert: bank_conflict::[attn_tile] 8-way bank conflict at `ld.shared.f32` (stalls=7) | suggested fix: Swizzle&lt;3, 4, 3&gt;</code></pre>
+
+        <p>If you maintain a CUDA, HIP, or Triton codebase, try running <code>tilecert-lean</code> on your kernels or adding the GitHub Action to your repository. Feedback, bug reports, new architecture models, and contributions are welcome on <a href="https://github.com/djsaunde/tilecert/issues" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
 
         <h2>References</h2>
 
