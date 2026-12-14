@@ -243,7 +243,10 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         <p>All of this is packaged into a Lean 4 binary (<code>tilecert-lean</code>). You can point it at compiled PTX,
           AMDGPU <code>.s</code>, or <code>.ttgir</code>, and it finds each shared memory load or store, works out what
           address each thread in a warp/wavefront accesses, and runs the aforementioned hardware checks. Passing
-          <code>--emit-cert Cert.lean</code> also outputs a proof file that Lean's kernel can check independently.
+          <code>--emit-cert Cert.lean</code> writes the findings out as Lean theorems you can re-check with
+          <code>lake env lean Cert.lean</code> without trusting TileCert's checking code. Most are checked by Lean's
+          kernel alone; 32-bit parametric proofs use <code>bv_decide</code>, which also trusts Lean's compiled LRAT
+          checker.
         </p>
 
         <h2>Validating the hardware models</h2>
