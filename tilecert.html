@@ -236,9 +236,9 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <p>In <a href="https://github.com/Dao-AILab/quack/blob/main/quack/transform/hadamard.py" target="_blank" rel="noopener noreferrer"><code>quack/transform/hadamard.py</code></a>, the CuTeDSL Hadamard transform used <code>bit_shift - log_vecsize</code> for its shared memory swizzle shift. For <code>N = 256</code> and <code>N = 512</code>, <code>bit_shift &lt; 5</code>, meaning the swizzle did not cover all 32 banks. Changing it to <code>5 - log_vecsize</code> reduced H100 bank conflicts by &gt;95% (1.22x speedup for <code>N = 256</code>, 1.06x for <code>N = 512</code>).</p>
 
-        <p>A later <code>quack</code> commit added a <code>min(..., 3)</code> swizzle-bit cap for <code>N = 16384</code>, which our PTX audit missed since only <code>N = 256..2048</code> were compiled in that build. So we added <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/Parametric.lean" target="_blank" rel="noopener noreferrer">parametric verification</a> to TileCert to check swizzle and padding rules over all tile sizes, sweep parameter grids pre-compilation, and infer runtime stride / alignment preconditions.</p>
+        <p>A later commit in <code>quack</code> capped the swizzle bits at <code>min(..., 3)</code> for <code>N = 16384</code>, which our PTX check missed because that build only compiled <code>N = 256..2048</code>. To catch shapes that aren't compiled ahead of time, we added <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/Parametric.lean" target="_blank" rel="noopener noreferrer">parametric verification</a> to TileCert. It checks swizzle and padding formulas across all tile sizes, sweeps parameter grids before compiling, and works out what strides or alignment runtime arguments need to stay conflict-free.</p>
 
-        <p>On the same repos, that pass caught a 2-way <code>int64_t</code> bank conflict in PyTorch's CUDA <code>cummax</code> / <code>cummin</code> scan (<a href="https://github.com/pytorch/pytorch/blob/main/aten/src/ATen/native/cuda/ScanUtils.cuh" target="_blank" rel="noopener noreferrer"><code>ScanUtils.cuh</code></a>, <a href="https://github.com/pytorch/pytorch/pull/209355" target="_blank" rel="noopener noreferrer"><code>pytorch/pytorch#209355</code></a>). Switching the shared memory Sklansky loop to a register warp-shuffle scan sped up H100 by 1.26x to 2.23x across all shapes and dtypes tested.</p>
+        <p>On the same repos, that pass caught a 2-way <code>int64_t</code> bank conflict in PyTorch's CUDA <code>cummax</code> / <code>cummin</code> scan (<a href="https://github.com/pytorch/pytorch/blob/main/aten/src/ATen/native/cuda/ScanUtils.cuh" target="_blank" rel="noopener noreferrer"><code>ScanUtils.cuh</code></a>, <a href="https://github.com/pytorch/pytorch/pull/209355" target="_blank" rel="noopener noreferrer"><code>pytorch/pytorch#209355</code></a>). Replacing the shared memory scan loop with a register warp-shuffle scan sped up H100 by 1.26x to 2.23x on all the shapes and dtypes we tested.</p>
 
         <figure>
           <img src="img/tilecert/pytorch_scan_h100_speedup.png" alt="pytorch/pytorch#209355: H100 speedup across shapes and dtypes for torch.cummax">
@@ -247,11 +247,11 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>Scope and limitations</h2>
 
-        <p>TileCert checks memory layouts, bank conflicts, and hardware descriptors (properties that do not need per-kernel specs). Functional correctness and floating point accuracy are separate (see TensorLean <a class="ref-link" href="#ref-2">[2]</a>, Koska et al. <a class="ref-link" href="#ref-3">[3]</a>), as is multi-warp <code>mbarrier</code> / deadlock verification (see Meta's <code>lean_kernel_verify</code> <a class="ref-link" href="#ref-4">[4]</a>). On NVIDIA, <code>ptxas</code> lowers PTX to closed-source SASS outside our Lean model, and extra ALU / register pressure can offset a conflict fix, so we still benchmark every PR on GPU.</p>
+        <p>TileCert checks memory layouts, bank conflicts, and hardware descriptors, since those properties do not require writing a spec for every kernel. It does not check functional correctness or floating point accuracy (see TensorLean <a class="ref-link" href="#ref-2">[2]</a> and Koska et al. <a class="ref-link" href="#ref-3">[3]</a>), or multi-warp synchronization and deadlocks (see Meta's <code>lean_kernel_verify</code> <a class="ref-link" href="#ref-4">[4]</a>). On NVIDIA GPUs, <code>ptxas</code> is closed-source and compiles PTX down to undocumented SASS, so anything <code>ptxas</code> changes is outside our Lean model. Extra index math or higher register usage can also cancel out a bank conflict fix, so we still benchmark every change on a GPU before opening a PR.</p>
 
         <h2>Usage</h2>
 
-        <p>Code, Lean proofs, counter data (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>), and the PR list (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>) are at <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">github.com/djsaunde/tilecert</a>. Build from source:</p>
+        <p>The code, Lean proofs, hardware counter data (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>), and full PR list (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>) are on GitHub at <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">github.com/djsaunde/tilecert</a>. To build from source and audit a kernel:</p>
 
         <pre><code>git clone https://github.com/djsaunde/tilecert
 cd tilecert
@@ -260,24 +260,24 @@ LEAN_NUM_THREADS=2 lake build
 .lake/build/bin/tilecert-lean audit-ptx kernel.ptx --arch sm_90a --suggest-fix
 # Optional: add --emit-cert Cert.lean and run `lake env lean Cert.lean`</code></pre>
 
-        <p>Or download the Linux <code>x86_64</code> binary from the <a href="https://github.com/djsaunde/tilecert/releases" target="_blank" rel="noopener noreferrer">releases page</a> (<code>.ptx</code>, AMDGPU <code>.s</code>, <code>.ttgir</code>):</p>
+        <p>You can also download a prebuilt Linux <code>x86_64</code> binary from the <a href="https://github.com/djsaunde/tilecert/releases" target="_blank" rel="noopener noreferrer">releases page</a> to check <code>.ptx</code>, AMDGPU <code>.s</code>, or <code>.ttgir</code> files directly:</p>
 
         <pre><code>curl -fsSL https://github.com/djsaunde/tilecert/releases/latest/download/tilecert-lean-linux-x86_64.tar.gz | tar -xz
 ./tilecert-lean audit-ptx kernel.ptx --arch sm_90a --suggest-fix</code></pre>
 
-        <p>Or add the <a href="https://github.com/marketplace/actions/tilecert-gpu-memory-layout-verifier" target="_blank" rel="noopener noreferrer">GitHub Action</a> for CPU CI (<code>.ptx</code>, <code>.s</code>, <code>.ttgir</code>, plus <code>.cu</code> / <code>.hip</code> / <code>.so</code> / <code>.cubin</code> / <code>.hsaco</code> with CUDA or ROCm installed):</p>
+        <p>To run audits in CI on CPU runners, add the <a href="https://github.com/marketplace/actions/tilecert-gpu-memory-layout-verifier" target="_blank" rel="noopener noreferrer">GitHub Action</a>. It downloads the binary and checks <code>.ptx</code>, <code>.s</code>, and <code>.ttgir</code> files (as well as <code>.cu</code> / <code>.hip</code> sources and compiled binaries when CUDA or ROCm tools are installed):</p>
 
         <pre><code>- uses: djsaunde/tilecert@v0
   with:
     files: 'build/**/*.ptx build/**/*.s build/**/*.ttgir'
     # Optional: pass baseline: tilecert-baseline.json to gate only on new findings</code></pre>
 
-        <p><code>arch</code> defaults to <code>auto</code> (<code>.target</code> / <code>.amdgcn_target</code>), skips vendor library kernels (CUB, Thrust, hipCUB, rocPRIM), restricts bank conflict warnings to loops, and posts inline PR annotations:</p>
+        <p>By default, <code>arch</code> is set to <code>auto</code> (reading <code>.target</code> from PTX and <code>.amdgcn_target</code> from AMDGPU <code>.s</code>). It skips vendor library kernels (CUB, Thrust, hipCUB, rocPRIM) so you only see findings in your own code, limits bank conflict warnings to loops, and posts inline annotations on PR diffs:</p>
 
         <pre><code>TileCert Audit FAIL: files=1 sites=4/4 new=1 resolved=0 unchanged=0
 ::warning file=kernels/attn.cu,line=142,title=TileCert: bank_conflict::[attn_tile] 8-way bank conflict at `ld.shared.f32` (stalls=7) | suggested fix: Swizzle&lt;3, 4, 3&gt;</code></pre>
 
-        <p>Try <code>tilecert-lean</code> or the GitHub Action on your CUDA / HIP / Triton repo; feedback, bug reports, and PRs (e.g. new GPU models) are welcome on <a href="https://github.com/djsaunde/tilecert/issues" target="_blank" rel="noopener noreferrer">GitHub</a>!</p>
+        <p>If you maintain a CUDA, HIP, or Triton repo, try running <code>tilecert-lean</code> or adding the GitHub Action to CI. Feedback, bug reports, and PRs (such as models for other GPUs) are welcome on <a href="https://github.com/djsaunde/tilecert/issues" target="_blank" rel="noopener noreferrer">GitHub</a>!</p>
 
         <h2>References</h2>
 
