@@ -152,7 +152,8 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
             target="_blank" rel="noopener noreferrer">shared memory bank</a>? Does a TMA or 64-bit WGMMA descriptor match
           the swizzle being used in <a href="https://modal.com/gpu-glossary/device-software/memory-hierarchy"
             target="_blank" rel="noopener noreferrer">shared memory</a>? Luckily, one can formalize the layout math and
-          hardware models (written from ISA specs and hardware counter measurements; more on this later) once, and then
+          hardware models (written from ISA specs and hardware counter measurements; <a href="#validating">more on this
+            below</a>) once, and then
           check kernels against them automatically.</p>
 
         <p>Once those hardware models exist in Lean, you can turn the same machinery around and point it at compiled
@@ -249,7 +250,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           checker.
         </p>
 
-        <h2>Validating the hardware models</h2>
+        <h2 id="validating">Validating the hardware models</h2>
 
         <p>The proofs are only accurate if the hardware models are, and GPUs are known for having underdocumented
           behaviors. So, to check the Lean models, I wrote <a
@@ -267,8 +268,12 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           <li>Global memory coalescing</li>
         </ul>
 
-        <p>I recorded the findings in <a href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md"
-            target="_blank" rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>. As a bonus, running
+        <p>The descriptor, TMEM, and block-scaled models follow the PTX ISA and CUDA Driver API references (and the
+          CDNA3/CDNA4 ISA references on AMD); the bank conflict and coalescing models were calibrated against counters,
+          and TileCert's predictions now match 170/170 measured counter values exactly (126 on NVIDIA across 6
+          architectures, 44 on AMD across 2). I recorded the findings in <a
+            href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md" target="_blank"
+            rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>. As a bonus, running
           these measurements showed where a few assumptions (and a bit of online folklore) were wrong.</p>
 
         <h3>AMD MI350X (CDNA4) only uses 64 banks for wide accesses</h3>
