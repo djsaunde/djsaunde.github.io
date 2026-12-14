@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,7 +8,9 @@
   <title>Verifying GPU Memory Layouts in Lean 4 | Dan Saunders</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
   <link href="css/style.css" rel="stylesheet">
   <style>
     .post-meta {
@@ -100,6 +103,7 @@
     }
   </style>
 </head>
+
 <body>
   <div class="container">
     <header>
@@ -118,23 +122,63 @@
         <h1>Verifying GPU Memory Layouts in Lean 4</h1>
         <div class="post-meta">Dan Saunders &middot; Draft</div>
 
-        <p>With the recent hype around the <a href="https://github.com/leanprover/lean4" target="_blank" rel="noopener noreferrer">Lean</a> programming language and <a href="https://en.wikipedia.org/wiki/Proof_assistant" target="_blank" rel="noopener noreferrer">formalization</a>, it is natural to question which parts of GPU kernels you can verify without writing a correctness proof for every kernel.</p>
+        <p>With the recent hype around the <a href="https://github.com/leanprover/lean4" target="_blank"
+            rel="noopener noreferrer">Lean</a> programming language and <a
+            href="https://en.wikipedia.org/wiki/Proof_assistant" target="_blank"
+            rel="noopener noreferrer">formalization</a>, it got me thinking about which bits of GPU kernels one can
+          prove things about.</p>
 
-        <p>A good starting point is <a href="https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/cute/01_layout.md" target="_blank" rel="noopener noreferrer">CuTe's layout algebra</a> (formalized in <em>CuTe Layout Representation and Algebra</em> <a class="ref-link" href="#ref-1">[1]</a>). CuTe's tile layouts are small finite integer functions mapping multidimensional coordinates to flat memory offsets via shapes and strides. Shared memory swizzles <code>Swizzle&lt;B, M, S&gt;</code> are XORs on small bit windows:</p>
+        <p>A naturally good fit is <a
+            href="https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/cute/01_layout.md" target="_blank"
+            rel="noopener noreferrer">CuTe's layout algebra</a> (see <em>CuTe Layout Representation and
+            Algebra</em> <a class="ref-link" href="#ref-1">[1]</a>). CuTe's tile layouts are integer
+          functions mapping multidim coordinates to 1D memory offsets via shapes and strides. Shared memory
+          swizzles <code>Swizzle&lt;B, M, S&gt;</code> are XORs on small bit windows:</p>
 
         <pre><code>bit_msk  = (1 &lt;&lt; B) - 1               // B-bit mask of XOR bits
 yyy_msk  = bit_msk &lt;&lt; (M + max(0, S)) // place mask above M base bits
 apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code></pre>
 
-        <p>Formalizing this algebra in Lean turns a large class of GPU kernel bugs into decidable properties of index arithmetic: is a swizzle bijective (<code>|S| &gt;= B</code>)? Do two lanes in a <a href="https://modal.com/gpu-glossary/device-software/warp" target="_blank" rel="noopener noreferrer">warp</a> hit the same <a href="https://modal.com/gpu-glossary/perf/bank-conflict" target="_blank" rel="noopener noreferrer">shared memory bank</a>? Does a 64-bit TMA / WGMMA descriptor match the swizzle being used in <a href="https://modal.com/gpu-glossary/device-software/memory-hierarchy" target="_blank" rel="noopener noreferrer">shared memory</a>? Luckily, one can formalize the layout math and hardware models (written from ISA specs and hardware counter measurements; more on this later) once, and check them automatically.</p>
+        <p>Formalizing this algebra in Lean turns a large class of GPU kernel bugs into decidable properties of index
+          arithmetic: is a swizzle bijective (<code>|S| &gt;= B</code>)? Do two lanes in a <a
+            href="https://modal.com/gpu-glossary/device-software/warp" target="_blank"
+            rel="noopener noreferrer">warp</a> hit the same <a href="https://modal.com/gpu-glossary/perf/bank-conflict"
+            target="_blank" rel="noopener noreferrer">shared memory bank</a>? Does a 64-bit TMA or WGMMA descriptor match
+          the swizzle being used in <a href="https://modal.com/gpu-glossary/device-software/memory-hierarchy"
+            target="_blank" rel="noopener noreferrer">shared memory</a>? Luckily, one can formalize the layout math and
+          hardware models (written from ISA specs and hardware counter measurements; more on this later) once, and check
+          them automatically.</p>
 
-        <p>Once those hardware models exist in Lean, you can turn the same machinery around and point it at compiled NVIDIA <a href="https://modal.com/gpu-glossary/device-software/parallel-thread-execution" target="_blank" rel="noopener noreferrer">PTX</a> or AMD <a href="https://llvm.org/docs/AMDGPUUsage.html" target="_blank" rel="noopener noreferrer">AMDGPU</a> assembly, checking on-chip memory layouts (shared memory / <a href="https://rocm.docs.amd.com/projects/rocprofiler-compute/en/docs-6.3.1/conceptual/local-data-share.html" target="_blank" rel="noopener noreferrer">LDS</a>, Blackwell TMEM, tensor core descriptors) and global memory coalescing for arbitrary CUDA and HIP kernels even if they are not written in CuTe. This is the idea behind <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">TileCert</a>!</p>
+        <p>Once those hardware models exist in Lean, you can turn the same machinery around and point it at compiled
+          NVIDIA <a href="https://modal.com/gpu-glossary/device-software/parallel-thread-execution" target="_blank"
+            rel="noopener noreferrer">PTX</a> or AMD <a href="https://llvm.org/docs/AMDGPUUsage.html" target="_blank"
+            rel="noopener noreferrer">AMDGPU</a> assembly, checking on-chip memory layouts (shared memory / <a
+            href="https://rocm.docs.amd.com/projects/rocprofiler-compute/en/docs-6.3.1/conceptual/local-data-share.html"
+            target="_blank" rel="noopener noreferrer">LDS</a>, Blackwell TMEM, tensor core descriptors) and global
+          memory coalescing for arbitrary CUDA and HIP kernels even if they are not written in CuTe. This is the idea
+          behind <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">TileCert</a>!
+        </p>
 
         <h2>Starting from CuTe</h2>
 
-        <p>I started by formalizing CuTe's core operations in Lean 4 (<a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Core.lean" target="_blank" rel="noopener noreferrer"><code>idx2crd</code> and <code>crd2idx</code></a>, <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/F2Algebra.lean" target="_blank" rel="noopener noreferrer"><code>compose</code></a>, <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Swizzle.lean" target="_blank" rel="noopener noreferrer"><code>Swizzle</code></a>, etc.), using only Lean's core <code>Init</code> and <code>Std</code> libraries, and checking every operation's outputs against NVIDIA's <code>pycute</code> and C++20 CUTLASS on thousands of test layouts.</p>
+        <p>I started by formalizing CuTe's core operations in Lean 4 (<a
+            href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Core.lean" target="_blank"
+            rel="noopener noreferrer"><code>idx2crd</code> and <code>crd2idx</code></a>, <a
+            href="https://github.com/djsaunde/tilecert/blob/main/TileCert/F2Algebra.lean" target="_blank"
+            rel="noopener noreferrer"><code>compose</code></a>, <a
+            href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Swizzle.lean" target="_blank"
+            rel="noopener noreferrer"><code>Swizzle</code></a>, etc.), using only Lean's core <code>Init</code> and
+          <code>Std</code> libraries, and checking every operation's outputs against NVIDIA's <code>pycute</code> and
+          C++20 CUTLASS on thousands of test layouts.
+        </p>
 
-        <p>To illustrate what kind of properties we're checking: on NVIDIA GPUs, shared memory is split into 32 4-byte banks, and if multiple threads in a warp access different 4-byte words in the same bank, this causes the hardware to serialize those accesses and add extra cycles (a <a href="https://modal.com/gpu-glossary/perf/bank-conflict" target="_blank" rel="noopener noreferrer">bank conflict</a>). Commonly, a fix is to XOR the column bits with the row bits (<code>phys_col = col ^ row</code>). This permutes each row such that loading a column spreads accesses across distinct banks instead of all occurring on bank 0:</p>
+        <p>To illustrate what kind of properties we're checking: on NVIDIA GPUs, shared memory is split into 32 4-byte
+          banks, and if multiple threads in a warp access different 4-byte words in the same bank, this causes the
+          hardware to serialize those accesses and add extra cycles (a <a
+            href="https://modal.com/gpu-glossary/perf/bank-conflict" target="_blank" rel="noopener noreferrer">bank
+            conflict</a>). Commonly, a fix is to XOR the column bits with the row bits
+          (<code>phys_col = col ^ row</code>). This permutes each row such that loading a column spreads accesses across
+          distinct banks instead of all occurring on bank 0:</p>
 
         <figure>
           <img src="img/tilecert/swizzle_banks.gif" alt="Shared memory bank conflicts before and after XOR swizzling">
@@ -144,114 +188,263 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         <p>Formalizing CuTe enabled us to catch some edge cases right away:</p>
 
         <ul>
-          <li>Invalid <code>make_swizzle(4, 3, 3)</code> calls in FlashInfer's Blackwell MoE kernels (<a href="https://github.com/flashinfer-ai/flashinfer/pull/10453" target="_blank" rel="noopener noreferrer"><code>flashinfer-ai/flashinfer#10453</code></a>), where <code>|S| &lt; B</code> causes source and destination bits to overlap, which causes CuTeDSL to silently compile the swizzle to a no-op (<a href="https://github.com/NVIDIA/cutlass/pull/3995" target="_blank" rel="noopener noreferrer"><code>NVIDIA/cutlass#3995</code></a>).</li>
-          <li>Layout-inverse edge cases in <code>pycute</code> (<a href="https://github.com/NVlabs/CuTe/pull/8" target="_blank" rel="noopener noreferrer"><code>NVlabs/CuTe#8</code></a>).</li>
-          <li>An <code>M == 6</code> TMA swizzle mapping bug in CUTLASS (<a href="https://github.com/NVIDIA/cutlass/pull/3996" target="_blank" rel="noopener noreferrer"><code>NVIDIA/cutlass#3996</code></a>).</li>
+          <li>Invalid <code>make_swizzle(4, 3, 3)</code> calls in FlashInfer's Blackwell MoE kernels (<a
+              href="https://github.com/flashinfer-ai/flashinfer/pull/10453" target="_blank"
+              rel="noopener noreferrer"><code>flashinfer-ai/flashinfer#10453</code></a>), where <code>|S| &lt; B</code>
+            causes source and destination bits to overlap, which causes CuTeDSL to silently compile the swizzle to a
+            no-op (<a href="https://github.com/NVIDIA/cutlass/pull/3995" target="_blank"
+              rel="noopener noreferrer"><code>NVIDIA/cutlass#3995</code></a>).</li>
+          <li>Layout-inverse edge cases in <code>pycute</code> (<a href="https://github.com/NVlabs/CuTe/pull/8"
+              target="_blank" rel="noopener noreferrer"><code>NVlabs/CuTe#8</code></a>).</li>
+          <li>An <code>M == 6</code> TMA swizzle mapping bug in CUTLASS (<a
+              href="https://github.com/NVIDIA/cutlass/pull/3996" target="_blank"
+              rel="noopener noreferrer"><code>NVIDIA/cutlass#3996</code></a>).</li>
         </ul>
 
         <h2>Beyond CuTe</h2>
 
-        <p>Unfortunately for us, most GPU kernels are not written in CuTe. They are written in raw CUDA, HIP, Triton, Gluon, TileLang, etc., where shared memory indexing is spread across macros, templates, and pointer arithmetic. Rather than writing a separate parser for every kernel DSL, we can operate at the level of the compiler outputs they lower to:</p>
+        <p>Unfortunately for us, most GPU kernels are not written in CuTe. They are written in raw CUDA, HIP, Triton,
+          Gluon, TileLang, etc., where shared memory indexing is spread across macros, templates, and pointer
+          arithmetic. Rather than writing a separate parser for every kernel DSL, we can operate at the level of the
+          compiler outputs they lower to:</p>
 
         <ul>
           <li>NVIDIA PTX (<code>.ptx</code>), for CUDA, CuTe, CuTeDSL, TileLang</li>
           <li>AMD AMDGPU assembly (<code>.s</code>), for HIP, Composable Kernel, <code>ROCm/aiter</code></li>
-          <li>Triton IR (<a href="https://triton-lang.org/main/dialects/TritonGPUDialect.html" target="_blank" rel="noopener noreferrer"><code>.ttgir</code></a>), for Triton and Gluon (keeps explicit shared memory metadata)</li>
+          <li>Triton IR (<a href="https://triton-lang.org/main/dialects/TritonGPUDialect.html" target="_blank"
+              rel="noopener noreferrer"><code>.ttgir</code></a>), for Triton and Gluon (keeps explicit shared memory
+            metadata)</li>
         </ul>
 
-        <p>Supporting kernels across both NVIDIA and AMD required generalizing CuTe's integer layouts a bit. First, we needed <a href="https://en.wikipedia.org/wiki/GF(2)" target="_blank" rel="noopener noreferrer">GF(2)</a> <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/LinearLayout.lean" target="_blank" rel="noopener noreferrer">linear layouts</a> (linear maps over bit vectors, which unify CuTe swizzles with Triton's and AMD's rotating shared memory encodings). Second, we can model the hardware-specific layout rules on Hopper and Blackwell, including 64-bit <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/DescriptorModel.lean" target="_blank" rel="noopener noreferrer">TMA and <code>wgmma</code> descriptors</a>, Blackwell <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/TmemModel.lean" target="_blank" rel="noopener noreferrer"><code>tcgen05</code> TMEM packing</a>, and <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/BlockScaledModel.lean" target="_blank" rel="noopener noreferrer">MXFP8/NVFP4 block-scaled scale factor layouts</a>. As a bonus, a <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/OptimizerModel.lean" target="_blank" rel="noopener noreferrer">rewrite synthesizer</a> that finds conflict-free XOR swizzles or row padding is provided.</p>
+        <p>Supporting kernels across both NVIDIA and AMD required generalizing CuTe's integer layouts a bit. First, we
+          needed <a href="https://en.wikipedia.org/wiki/GF(2)" target="_blank" rel="noopener noreferrer">GF(2)</a> <a
+            href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/LinearLayout.lean" target="_blank"
+            rel="noopener noreferrer">linear layouts</a> (linear maps over bit vectors, which unify CuTe swizzles with
+          Triton's and AMD's rotating shared memory encodings). Second, we can model the hardware-specific layout rules
+          on Hopper and Blackwell, including 64-bit <a
+            href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/DescriptorModel.lean" target="_blank"
+            rel="noopener noreferrer">TMA and <code>wgmma</code> descriptors</a>, Blackwell <a
+            href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/TmemModel.lean" target="_blank"
+            rel="noopener noreferrer"><code>tcgen05</code> TMEM packing</a>, and <a
+            href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/BlockScaledModel.lean"
+            target="_blank" rel="noopener noreferrer">MXFP8/NVFP4 block-scaled scale factor layouts</a>. As a bonus, a
+          <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/OptimizerModel.lean" target="_blank"
+            rel="noopener noreferrer">rewrite synthesizer</a> that finds conflict-free XOR swizzles or row padding is
+          provided.
+        </p>
 
-        <p>All of this compiles into a Lean 4 binary (<code>tilecert-lean</code>). You can point it at compiled PTX, AMDGPU <code>.s</code>, or <code>.ttgir</code>, and it finds each shared memory load or store, works out what address each thread in a warp accesses, and runs the aforementioned hardware checks. Passing <code>--emit-cert Cert.lean</code> also outputs a proof file that Lean's kernel can check independently.</p>
+        <p>All of this compiles into a Lean 4 binary (<code>tilecert-lean</code>). You can point it at compiled PTX,
+          AMDGPU <code>.s</code>, or <code>.ttgir</code>, and it finds each shared memory load or store, works out what
+          address each thread in a warp accesses, and runs the aforementioned hardware checks. Passing
+          <code>--emit-cert Cert.lean</code> also outputs a proof file that Lean's kernel can check independently.
+        </p>
 
         <h2>Validating the hardware models</h2>
 
-        <p>Our proofs are only accurate if our hardware models are, and GPUs are known for having underdocumented behaviors. To check the Lean models, I wrote <a href="https://github.com/djsaunde/tilecert/tree/main/tests/gpu_validation" target="_blank" rel="noopener noreferrer">microbenchmarks</a> and compared TileCert's predictions against <code>ncu</code> and <code>rocprofv3</code> hardware counters across various NVIDIA (Ampere through Blackwell) and AMD (CDNA3 and CDNA4) GPUs, including:</p>
+        <p>Our proofs are only accurate if our hardware models are, and GPUs are known for having underdocumented
+          behaviors. To check the Lean models, I wrote <a
+            href="https://github.com/djsaunde/tilecert/tree/main/tests/gpu_validation" target="_blank"
+            rel="noopener noreferrer">microbenchmarks</a> and compared TileCert's predictions against <code>ncu</code>
+          and <code>rocprofv3</code> hardware counters across various NVIDIA (Ampere through Blackwell) and AMD (CDNA3
+          and CDNA4) GPUs, including:</p>
 
         <ul>
           <li>Shared memory / LDS loads, stores, sub-word stores, predicated lanes</li>
-          <li>Matrix and wide instructions (<code>ldmatrix</code>/<code>stmatrix</code>, dual-offset <code>ds_read2_b32</code>, CDNA4 transpose loads)</li>
+          <li>Matrix and wide instructions (<code>ldmatrix</code>/<code>stmatrix</code>, dual-offset
+            <code>ds_read2_b32</code>, CDNA4 transpose loads)
+          </li>
           <li>Swizzled tile accesses</li>
           <li>Global memory coalescing</li>
         </ul>
 
-        <p>We recorded our findings in <a href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>. As a bonus, running these measurements helped us see where certain assumptions (and a bit of online folklore) were wrong.</p>
+        <p>We recorded our findings in <a href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md"
+            target="_blank" rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>. As a bonus, running
+          these measurements helped us find where certain assumptions (and a bit of online folklore) were wrong.</p>
 
         <h3>AMD MI350X (CDNA4) only uses 64 banks for wide accesses</h3>
 
-        <p>Porting kernels from MI300X (CDNA3) to MI350X (CDNA4), one might assume LDS simply doubled from 32 banks to 64 banks across the board. Measuring bank conflicts with <code>rocprofv3</code> on MI350X shows that each 64-thread wavefront executes in two 32-thread halves (lanes <code>0..31</code>, then <code>32..63</code>), and the number of banks depends on the access width:</p>
+        <p>Porting kernels from MI300X (CDNA3) to MI350X (CDNA4), one might assume LDS simply doubled from 32 banks to
+          64 banks across the board. Measuring bank conflicts with <code>rocprofv3</code> on MI350X shows that each
+          64-thread wavefront executes in two 32-thread halves (lanes <code>0..31</code>, then <code>32..63</code>), and
+          the number of banks depends on the access width:</p>
 
         <ul>
-          <li><code>b8</code>, <code>b16</code>, and <code>b32</code> (1 to 4 bytes per thread) still map modulo 32 banks (<code>word % 32</code>), with a 1-cycle baseline per 32-thread half.</li>
-          <li><code>b64</code> and the CDNA4 transpose loads (<code>ds_read_b64_tr_b*</code>) map modulo 64 banks (<code>word % 64</code>), with a 1-cycle baseline per half.</li>
-          <li><code>b96</code> and <code>b128</code> map modulo 64 banks with a 2-cycle baseline per half (32 threads x 4 words = 128 words across 64 banks), so up to 2 words per bank in a half do not stall.</li>
+          <li><code>b8</code>, <code>b16</code>, and <code>b32</code> (1 to 4 bytes per thread) still map modulo 32
+            banks (<code>word % 32</code>), with a 1-cycle baseline per 32-thread half.</li>
+          <li><code>b64</code> and the CDNA4 transpose loads (<code>ds_read_b64_tr_b*</code>) map modulo 64 banks
+            (<code>word % 64</code>), with a 1-cycle baseline per half.</li>
+          <li><code>b96</code> and <code>b128</code> map modulo 64 banks with a 2-cycle baseline per half (32 threads x
+            4 words = 128 words across 64 banks), so up to 2 words per bank in a half do not stall.</li>
         </ul>
 
-        <p>As a consequence, a layout that doesn't stall on H100 / B200 / MI300X can still stall on MI350X. For instance, the usual <code>Swizzle&lt;3, 4, 3&gt;</code> is conflict-free on 32-bank GPUs (it only scrambles 3 bits, i.e., 32 banks wide). On MI350X <code>ds_read_b128</code>, half of the 64 banks sit unused while 4 words pile onto each busy bank, which costs 4 stall cycles per wavefront. If you use <code>Swizzle&lt;4, 4, 4&gt;</code> (or Triton's rotating shared layout), all 64 banks get used (2 words per bank) and you get 0 stalls on both MI300X and MI350X.</p>
+        <p>As a consequence, a layout that doesn't stall on H100 / B200 / MI300X can still stall on MI350X. For
+          instance, the usual <code>Swizzle&lt;3, 4, 3&gt;</code> is conflict-free on 32-bank GPUs (it only scrambles 3
+          bits, i.e., 32 banks wide). On MI350X <code>ds_read_b128</code>, half of the 64 banks sit unused while 4 words
+          pile onto each busy bank, which costs 4 stall cycles per wavefront. If you use
+          <code>Swizzle&lt;4, 4, 4&gt;</code> (or Triton's rotating shared layout), all 64 banks get used (2 words per
+          bank) and you get 0 stalls on both MI300X and MI350X.
+        </p>
 
         <figure>
-          <img src="img/tilecert/cdna4_64bank_trap.png" alt="AMD MI350X CDNA4 split 32/64-bank mapping and Swizzle<3,4,3> vs Swizzle<4,4,4>">
-          <figcaption>AMD MI350X (CDNA4) split 32/64-bank mapping and <code>Swizzle&lt;3,4,3&gt;</code> vs <code>Swizzle&lt;4,4,4&gt;</code>.</figcaption>
+          <img src="img/tilecert/cdna4_64bank_trap.png"
+            alt="AMD MI350X CDNA4 split 32/64-bank mapping and Swizzle<3,4,3> vs Swizzle<4,4,4>">
+          <figcaption>AMD MI350X (CDNA4) split 32/64-bank mapping and <code>Swizzle&lt;3,4,3&gt;</code> vs
+            <code>Swizzle&lt;4,4,4&gt;</code>.
+          </figcaption>
         </figure>
 
         <h3>Same-word stores do not cause bank conflicts</h3>
 
-        <p>Many CUDA tutorials claim that shared memory loads broadcast while stores to the same address always cause bank conflicts. On H100 / B200 / MI300X / MI350X, we measured 0 bank conflicts when all threads write to the same 32-bit word. On H100 and B200, writes to different bytes or 16-bit halves of one 32-bit word (e.g. <code>st.shared.u8 [lane]</code>) also measure 0 conflicts via hardware write combining. Bank conflicts only occur on <em>different</em> 32-bit words in the same bank, so TileCert checks bank stalls separately from intra-warp write races.</p>
+        <p>Many CUDA tutorials claim that shared memory loads broadcast while stores to the same address always cause
+          bank conflicts. On H100 / B200 / MI300X / MI350X, we measured 0 bank conflicts when all threads write to the
+          same 32-bit word. On H100 and B200, writes to different bytes or 16-bit halves of one 32-bit word (e.g.
+          <code>st.shared.u8 [lane]</code>) also measure 0 conflicts via hardware write combining. Bank conflicts only
+          occur on <em>different</em> 32-bit words in the same bank, so TileCert checks bank stalls separately from
+          intra-warp write races.
+        </p>
 
-        <h3>PTX is not <a href="https://modal.com/gpu-glossary/device-software/streaming-assembler" target="_blank" rel="noopener noreferrer">SASS</a> (<code>ptxas</code> vectorization on FBGEMM)</h3>
+        <h3>PTX is not <a href="https://modal.com/gpu-glossary/device-software/streaming-assembler" target="_blank"
+            rel="noopener noreferrer">SASS</a> (<code>ptxas</code> vectorization on FBGEMM)</h3>
 
-        <p>On AMD, <code>.s</code> assembly is final machine ISA, while on NVIDIA <code>ptxas</code> still compiles PTX to SASS, meaning a PTX rewrite can still end up slower on the GPU.</p>
+        <p>On AMD, <code>.s</code> assembly is final machine ISA, while on NVIDIA <code>ptxas</code> still compiles PTX
+          to SASS, meaning a PTX rewrite can still end up slower on the GPU.</p>
 
-        <p>For example, on <a href="https://github.com/pytorch/FBGEMM/pull/6979" target="_blank" rel="noopener noreferrer"><code>pytorch/FBGEMM#6979</code></a> (<a href="https://github.com/pytorch/FBGEMM/blob/main/fbgemm_gpu/src/jagged_tensor_ops/jagged_jagged_bmm_forward.cu" target="_blank" rel="noopener noreferrer"><code>jagged_jagged_bmm_forward.cu</code></a>), an initial XOR swizzle removed 99.8% of H100 bank conflicts in <code>ncu</code>, yet runtime regressed slightly (0.994x). Looking at the SASS counters, the total number of shared memory loads had jumped from 3.15M to 6.29M. XORing bit 0 of the column index broke 8-byte alignment on adjacent float loads, so <code>ptxas</code> split each <code>LDS.64</code> into two <code>LDS.32</code> ops. Leaving bit 0 untouched restored <code>LDS.64</code> (0 conflicts, 1.09x H100 speedup); the synthesizer now keeps vector alignment by default, and <code>tilecert compare</code> checks for load splits before benchmarking.</p>
+        <p>For example, on <a href="https://github.com/pytorch/FBGEMM/pull/6979" target="_blank"
+            rel="noopener noreferrer"><code>pytorch/FBGEMM#6979</code></a> (<a
+            href="https://github.com/pytorch/FBGEMM/blob/main/fbgemm_gpu/src/jagged_tensor_ops/jagged_jagged_bmm_forward.cu"
+            target="_blank" rel="noopener noreferrer"><code>jagged_jagged_bmm_forward.cu</code></a>), an initial XOR
+          swizzle removed 99.8% of H100 bank conflicts in <code>ncu</code>, yet runtime regressed slightly (0.994x).
+          Looking at the SASS counters, the total number of shared memory loads had jumped from 3.15M to 6.29M. XORing
+          bit 0 of the column index broke 8-byte alignment on adjacent float loads, so <code>ptxas</code> split each
+          <code>LDS.64</code> into two <code>LDS.32</code> ops. Leaving bit 0 untouched restored <code>LDS.64</code> (0
+          conflicts, 1.09x H100 speedup); the synthesizer now keeps vector alignment by default, and
+          <code>tilecert compare</code> checks for load splits before benchmarking.
+        </p>
 
         <figure>
-          <img src="img/tilecert/fbgemm_lds64_split.gif" alt="FBGEMM#6979: preserving bit 0 to keep ptxas LDS.64 vectorization">
-          <figcaption><a href="https://github.com/pytorch/FBGEMM/pull/6979" target="_blank" rel="noopener noreferrer"><code>pytorch/FBGEMM#6979</code></a>: preserving bit 0 keeps <code>ptxas</code> <code>LDS.64</code> vectorization intact.</figcaption>
+          <img src="img/tilecert/fbgemm_lds64_split.gif"
+            alt="FBGEMM#6979: preserving bit 0 to keep ptxas LDS.64 vectorization">
+          <figcaption><a href="https://github.com/pytorch/FBGEMM/pull/6979" target="_blank"
+              rel="noopener noreferrer"><code>pytorch/FBGEMM#6979</code></a>: preserving bit 0 keeps <code>ptxas</code>
+            <code>LDS.64</code> vectorization intact.
+          </figcaption>
         </figure>
 
         <h2>OSS worked examples</h2>
 
-        <p>After calibrating the hardware models, I ran <code>tilecert-lean</code> across 46 open-source GPU repositories (compiling and auditing on CPU, then verifying fixes on H100, B200, MI300X, and MI350X GPUs), resulting in 45 upstream PRs at the time of writing (5 merged, 3 approved, and 37 open; full list in <a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>). Below are three examples where the static audit caught bugs or speedups.</p>
+        <p>After calibrating the hardware models, I ran <code>tilecert-lean</code> across 46 open-source GPU
+          repositories (compiling and auditing on CPU, then verifying fixes on H100, B200, MI300X, and MI350X GPUs),
+          resulting in 45 upstream PRs at the time of writing (5 merged, 3 approved, and 37 open; full list in <a
+            href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank"
+            rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>). Below are three examples where
+          the static audit caught bugs or speedups.</p>
 
-        <h3><a href="https://github.com/ggml-org/llama.cpp/pull/34262" target="_blank" rel="noopener noreferrer"><code>llama.cpp#34262</code></a>: power-of-2 shared memory stride for <code>DKQ = 112</code></h3>
+        <h3><a href="https://github.com/ggml-org/llama.cpp/pull/34262" target="_blank"
+            rel="noopener noreferrer"><code>llama.cpp#34262</code></a>: power-of-2 shared memory stride for
+          <code>DKQ = 112</code>
+        </h3>
 
-        <p>In <a href="https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-cuda/fattn-tile.cuh" target="_blank" rel="noopener noreferrer"><code>ggml/src/ggml-cuda/fattn-tile.cuh</code></a>, tiled flash attention stages K/V tiles in a shared buffer <code>KV_tmp</code> and pads each row by <code>cpy_ne</code> (4 floats) to avoid bank conflicts. When <code>DKQ = 112</code>, <code>nbatch_K</code> is 28 floats, and once you add 4 floats of padding the row stride becomes 32 floats (128 bytes). Every row lands on the same bank (102.76M load and 3.67M store conflicts on H100; 450.9M LDS conflicts on MI350X).</p>
+        <p>In <a href="https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-cuda/fattn-tile.cuh"
+            target="_blank" rel="noopener noreferrer"><code>ggml/src/ggml-cuda/fattn-tile.cuh</code></a>, tiled flash
+          attention stages K/V tiles in a shared buffer <code>KV_tmp</code> and pads each row by <code>cpy_ne</code> (4
+          floats) to avoid bank conflicts. When <code>DKQ = 112</code>, <code>nbatch_K</code> is 28 floats, and once you
+          add 4 floats of padding the row stride becomes 32 floats (128 bytes). Every row lands on the same bank
+          (102.76M load and 3.67M store conflicts on H100; 450.9M LDS conflicts on MI350X).</p>
 
         <figure>
           <img src="img/tilecert/llama_dkq112_padding_trap.gif" alt="llama.cpp#34262 DKQ=112 padding trap">
-          <figcaption><a href="https://github.com/ggml-org/llama.cpp/pull/34262" target="_blank" rel="noopener noreferrer"><code>llama.cpp#34262</code></a>: padding 28 floats by +4 lands on 32 floats (128B), colliding on every bank.</figcaption>
+          <figcaption><a href="https://github.com/ggml-org/llama.cpp/pull/34262" target="_blank"
+              rel="noopener noreferrer"><code>llama.cpp#34262</code></a>: padding 28 floats by +4 lands on 32 floats
+            (128B), colliding on every bank.</figcaption>
         </figure>
 
-        <p>With <code>pad = 0</code> whenever <code>(nbatch_K + cpy_ne) % 32 == 0</code>, the stride stays at 28 floats (<code>28 mod 32 = -4</code>), using less shared memory and dropping conflicts to 0 on H100 (1.38x speedup for <code>DKQ = 112</code> tiled flash attention) and by 96% on MI350X (1.33x speedup).</p>
+        <p>With <code>pad = 0</code> whenever <code>(nbatch_K + cpy_ne) % 32 == 0</code>, the stride stays at 28 floats
+          (<code>28 mod 32 = -4</code>), using less shared memory and dropping conflicts to 0 on H100 (1.38x speedup for
+          <code>DKQ = 112</code> tiled flash attention) and by 96% on MI350X (1.33x speedup).
+        </p>
 
-        <h3><a href="https://github.com/ROCm/aiter/pull/9332" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9332</code></a> and <a href="https://github.com/ROCm/aiter/pull/9318" target="_blank" rel="noopener noreferrer"><code>#9318</code></a>: XOR swizzles and a silent <code>NaN</code></h3>
+        <h3><a href="https://github.com/ROCm/aiter/pull/9332" target="_blank"
+            rel="noopener noreferrer"><code>ROCm/aiter#9332</code></a> and <a
+            href="https://github.com/ROCm/aiter/pull/9318" target="_blank"
+            rel="noopener noreferrer"><code>#9318</code></a>: XOR swizzles and a <code>NaN</code></h3>
 
-        <p>On AMD GPUs, <a href="https://github.com/ROCm/aiter/pull/9332" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9332</code></a> added a small GF(2) XOR swizzle to the LDS staging buffer in <code>mhc_fused_post_pre_gemm_sqrsum_kernel</code> (<a href="https://github.com/ROCm/aiter/blob/main/csrc/kernels/mhc_kernels.cu" target="_blank" rel="noopener noreferrer"><code>mhc_kernels.cu</code></a>), which cut <code>SQ_LDS_BANK_CONFLICT</code> by 99.7% on MI300X and 99.6% on MI350X (1.12x to 1.14x faster on MI300X). For <a href="https://github.com/ROCm/aiter/pull/9318" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9318</code></a> (<a href="https://github.com/ROCm/aiter/blob/main/csrc/kernels/fused_split_gdr_update.cu" target="_blank" rel="noopener noreferrer"><code>fused_split_gdr_update.cu</code></a>), TileCert reported a 2-way <code>ds_write2st64_b32</code> conflict at <code>BK = 256</code>. When we inspected that <code>BK = 256</code> vectorized load path, we found it only loaded elements <code>0..127</code>, leaving the upper half of shared <code>k</code> and <code>q</code> uninitialized (producing <code>NaN</code> on MI300X), and with <code>K &lt; BK</code> and padding on it read past the head boundary into adjacent heads.</p>
+        <p>On AMD GPUs, <a href="https://github.com/ROCm/aiter/pull/9332" target="_blank"
+            rel="noopener noreferrer"><code>ROCm/aiter#9332</code></a> added a small GF(2) XOR swizzle to the LDS
+          staging buffer in <code>mhc_fused_post_pre_gemm_sqrsum_kernel</code> (<a
+            href="https://github.com/ROCm/aiter/blob/main/csrc/kernels/mhc_kernels.cu" target="_blank"
+            rel="noopener noreferrer"><code>mhc_kernels.cu</code></a>), which cut <code>SQ_LDS_BANK_CONFLICT</code> by
+          99.7% on MI300X and 99.6% on MI350X (1.12x to 1.14x faster on MI300X). For <a
+            href="https://github.com/ROCm/aiter/pull/9318" target="_blank"
+            rel="noopener noreferrer"><code>ROCm/aiter#9318</code></a> (<a
+            href="https://github.com/ROCm/aiter/blob/main/csrc/kernels/fused_split_gdr_update.cu" target="_blank"
+            rel="noopener noreferrer"><code>fused_split_gdr_update.cu</code></a>), TileCert reported a 2-way
+          <code>ds_write2st64_b32</code> conflict at <code>BK = 256</code>. When we inspected that <code>BK = 256</code>
+          vectorized load path, we found it only loaded elements <code>0..127</code>, leaving the upper half of shared
+          <code>k</code> and <code>q</code> uninitialized (producing <code>NaN</code> on MI300X), and with
+          <code>K &lt; BK</code> and padding on it read past the head boundary into adjacent heads.
+        </p>
 
         <figure>
-          <img src="img/tilecert/aiter_gdr_bk256_bug.gif" alt="ROCm/aiter#9318: uninitialized upper half of shared k/q at BK = 256 vs looped 2-pass fix">
-          <figcaption><a href="https://github.com/ROCm/aiter/pull/9318" target="_blank" rel="noopener noreferrer"><code>ROCm/aiter#9318</code></a>: single-pass <code>vec2</code> load leaves <code>smem[128..255]</code> uninitialized at <code>BK = 256</code>.</figcaption>
+          <img src="img/tilecert/aiter_gdr_bk256_bug.gif"
+            alt="ROCm/aiter#9318: uninitialized upper half of shared k/q at BK = 256 vs looped 2-pass fix">
+          <figcaption><a href="https://github.com/ROCm/aiter/pull/9318" target="_blank"
+              rel="noopener noreferrer"><code>ROCm/aiter#9318</code></a>: single-pass <code>vec2</code> load leaves
+            <code>smem[128..255]</code> uninitialized at <code>BK = 256</code>.
+          </figcaption>
         </figure>
 
-        <h3><a href="https://github.com/Dao-AILab/quack/pull/288" target="_blank" rel="noopener noreferrer"><code>Dao-AILab/quack#288</code></a> and <a href="https://github.com/pytorch/pytorch/pull/209355" target="_blank" rel="noopener noreferrer"><code>pytorch/pytorch#209355</code></a>: parametric verification</h3>
+        <h3><a href="https://github.com/Dao-AILab/quack/pull/288" target="_blank"
+            rel="noopener noreferrer"><code>Dao-AILab/quack#288</code></a> and <a
+            href="https://github.com/pytorch/pytorch/pull/209355" target="_blank"
+            rel="noopener noreferrer"><code>pytorch/pytorch#209355</code></a>: parametric verification</h3>
 
-        <p>In <a href="https://github.com/Dao-AILab/quack/blob/main/quack/transform/hadamard.py" target="_blank" rel="noopener noreferrer"><code>quack/transform/hadamard.py</code></a>, the CuTeDSL Hadamard transform used <code>bit_shift - log_vecsize</code> for its shared memory swizzle shift. For <code>N = 256</code> and <code>N = 512</code>, <code>bit_shift &lt; 5</code>, meaning the swizzle did not cover all 32 banks. Changing it to <code>5 - log_vecsize</code> reduced H100 bank conflicts by &gt;95% (1.22x speedup for <code>N = 256</code>, 1.06x for <code>N = 512</code>).</p>
+        <p>In <a href="https://github.com/Dao-AILab/quack/blob/main/quack/transform/hadamard.py" target="_blank"
+            rel="noopener noreferrer"><code>quack/transform/hadamard.py</code></a>, the CuTeDSL Hadamard transform used
+          <code>bit_shift - log_vecsize</code> for its shared memory swizzle shift. For <code>N = 256</code> and
+          <code>N = 512</code>, <code>bit_shift &lt; 5</code>, meaning the swizzle did not cover all 32 banks. Changing
+          it to <code>5 - log_vecsize</code> reduced H100 bank conflicts by &gt;95% (1.22x speedup for
+          <code>N = 256</code>, 1.06x for <code>N = 512</code>).
+        </p>
 
-        <p>A later <code>quack</code> commit added a <code>min(..., 3)</code> swizzle-bit cap for <code>N = 16384</code>, which our PTX audit missed since only <code>N = 256..2048</code> were compiled in that build. So we added <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/Parametric.lean" target="_blank" rel="noopener noreferrer">parametric verification</a> to TileCert to check swizzle and padding rules over all tile sizes, sweep parameter grids pre-compilation, and infer runtime stride / alignment preconditions.</p>
+        <p>A later <code>quack</code> commit added a <code>min(..., 3)</code> swizzle-bit cap for
+          <code>N = 16384</code>, which our PTX audit missed since only <code>N = 256..2048</code> were compiled in that
+          build. So we added <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/Parametric.lean"
+            target="_blank" rel="noopener noreferrer">parametric verification</a> to TileCert to check swizzle and
+          padding rules over all tile sizes, sweep parameter grids pre-compilation, and infer runtime stride / alignment
+          preconditions.
+        </p>
 
-        <p>On the same repos, that pass caught a 2-way <code>int64_t</code> bank conflict in PyTorch's CUDA <code>cummax</code> / <code>cummin</code> scan (<a href="https://github.com/pytorch/pytorch/blob/main/aten/src/ATen/native/cuda/ScanUtils.cuh" target="_blank" rel="noopener noreferrer"><code>ScanUtils.cuh</code></a>, <a href="https://github.com/pytorch/pytorch/pull/209355" target="_blank" rel="noopener noreferrer"><code>pytorch/pytorch#209355</code></a>). Switching the shared memory Sklansky loop to a register warp-shuffle scan sped up H100 by 1.26x to 2.23x across all shapes and dtypes tested.</p>
+        <p>On the same repos, that pass caught a 2-way <code>int64_t</code> bank conflict in PyTorch's CUDA
+          <code>cummax</code> / <code>cummin</code> scan (<a
+            href="https://github.com/pytorch/pytorch/blob/main/aten/src/ATen/native/cuda/ScanUtils.cuh" target="_blank"
+            rel="noopener noreferrer"><code>ScanUtils.cuh</code></a>, <a
+            href="https://github.com/pytorch/pytorch/pull/209355" target="_blank"
+            rel="noopener noreferrer"><code>pytorch/pytorch#209355</code></a>). Switching the shared memory Sklansky
+          loop to a register warp-shuffle scan sped up H100 by 1.26x to 2.23x across all shapes and dtypes tested.
+        </p>
 
         <figure>
-          <img src="img/tilecert/pytorch_scan_h100_speedup.png" alt="pytorch/pytorch#209355: H100 speedup across shapes and dtypes for torch.cummax">
-          <figcaption><a href="https://github.com/pytorch/pytorch/pull/209355" target="_blank" rel="noopener noreferrer"><code>pytorch/pytorch#209355</code></a>: H100 speedup from replacing the shared memory Sklansky scan with a register warp-shuffle scan.</figcaption>
+          <img src="img/tilecert/pytorch_scan_h100_speedup.png"
+            alt="pytorch/pytorch#209355: H100 speedup across shapes and dtypes for torch.cummax">
+          <figcaption><a href="https://github.com/pytorch/pytorch/pull/209355" target="_blank"
+              rel="noopener noreferrer"><code>pytorch/pytorch#209355</code></a>: H100 speedup from replacing the shared
+            memory Sklansky scan with a register warp-shuffle scan.</figcaption>
         </figure>
 
         <h2>Scope and limitations</h2>
 
-        <p>TileCert checks memory layouts, bank conflicts, and hardware descriptors (properties that do not need per-kernel specs). Functional correctness and floating point accuracy are separate (see TensorLean <a class="ref-link" href="#ref-2">[2]</a>, Koska et al. <a class="ref-link" href="#ref-3">[3]</a>), as is multi-warp <code>mbarrier</code> / deadlock verification (see Meta's <code>lean_kernel_verify</code> <a class="ref-link" href="#ref-4">[4]</a>). On NVIDIA, <code>ptxas</code> lowers PTX to closed-source SASS outside our Lean model, and extra ALU / register pressure can offset a conflict fix, so we still benchmark every PR on GPU.</p>
+        <p>TileCert checks memory layouts, bank conflicts, and hardware descriptors (properties that do not need
+          per-kernel specs). Functional correctness and floating point accuracy are separate (see TensorLean <a
+            class="ref-link" href="#ref-2">[2]</a>, Koska et al. <a class="ref-link" href="#ref-3">[3]</a>), as is
+          multi-warp <code>mbarrier</code> / deadlock verification (see Meta's <code>lean_kernel_verify</code> <a
+            class="ref-link" href="#ref-4">[4]</a>). On NVIDIA, <code>ptxas</code> lowers PTX to closed-source SASS
+          outside our Lean model, and extra ALU / register pressure can offset a conflict fix, so we still benchmark
+          every PR on GPU.</p>
 
         <h2>Usage</h2>
 
-        <p>Code, Lean proofs, counter data (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md" target="_blank" rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>), and the PR list (<a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>) are at <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">github.com/djsaunde/tilecert</a>. Build from source:</p>
+        <p>Please check out <a href="https://github.com/djsaunde/tilecert" target="_blank"
+            rel="noopener noreferrer">github.com/djsaunde/tilecert</a>. To build from source:</p>
 
         <pre><code>git clone https://github.com/djsaunde/tilecert
 cd tilecert
@@ -260,32 +453,45 @@ LEAN_NUM_THREADS=2 lake build
 .lake/build/bin/tilecert-lean audit-ptx kernel.ptx --arch sm_90a --suggest-fix
 # Optional: add --emit-cert Cert.lean and run `lake env lean Cert.lean`</code></pre>
 
-        <p>Or download the Linux <code>x86_64</code> binary from the <a href="https://github.com/djsaunde/tilecert/releases" target="_blank" rel="noopener noreferrer">releases page</a> (<code>.ptx</code>, AMDGPU <code>.s</code>, <code>.ttgir</code>):</p>
+        <p>Or get the binary from the <a href="https://github.com/djsaunde/tilecert/releases" target="_blank"
+            rel="noopener noreferrer">releases
+            page</a> (<code>.ptx</code>, AMDGPU <code>.s</code>, <code>.ttgir</code>):</p>
 
         <pre><code>curl -fsSL https://github.com/djsaunde/tilecert/releases/latest/download/tilecert-lean-linux-x86_64.tar.gz | tar -xz
 ./tilecert-lean audit-ptx kernel.ptx --arch sm_90a --suggest-fix</code></pre>
 
-        <p>Or add the <a href="https://github.com/marketplace/actions/tilecert-gpu-memory-layout-verifier" target="_blank" rel="noopener noreferrer">GitHub Action</a> for CPU CI (<code>.ptx</code>, <code>.s</code>, <code>.ttgir</code>, plus <code>.cu</code> / <code>.hip</code> / <code>.so</code> / <code>.cubin</code> / <code>.hsaco</code> with CUDA or ROCm installed):</p>
+        <p>Add the <a href="https://github.com/marketplace/actions/tilecert-gpu-memory-layout-verifier" target="_blank"
+            rel="noopener noreferrer">GitHub Action</a> as a CPU CI gate (<code>.ptx</code>, <code>.s</code>,
+          <code>.ttgir</code>, plus <code>.cu</code> / <code>.hip</code> / <code>.so</code> / <code>.cubin</code> /
+          <code>.hsaco</code> with CUDA or ROCm installed):
+        </p>
 
         <pre><code>- uses: djsaunde/tilecert@v0
   with:
     files: 'build/**/*.ptx build/**/*.s build/**/*.ttgir'
     # Optional: pass baseline: tilecert-baseline.json to gate only on new findings</code></pre>
 
-        <p><code>arch</code> defaults to <code>auto</code> (<code>.target</code> / <code>.amdgcn_target</code>), skips vendor library kernels (CUB, Thrust, hipCUB, rocPRIM), restricts bank conflict warnings to loops, and posts inline PR annotations:</p>
+        <p><code>arch</code> defaults to <code>auto</code> (<code>.target</code> / <code>.amdgcn_target</code>) and
+          skips
+          vendor library kernels (CUB, Thrust, hipCUB, rocPRIM).</p>
 
-        <pre><code>TileCert Audit FAIL: files=1 sites=4/4 new=1 resolved=0 unchanged=0
-::warning file=kernels/attn.cu,line=142,title=TileCert: bank_conflict::[attn_tile] 8-way bank conflict at `ld.shared.f32` (stalls=7) | suggested fix: Swizzle&lt;3, 4, 3&gt;</code></pre>
-
-        <p>Try <code>tilecert-lean</code> or the GitHub Action on your CUDA / HIP / Triton repo; feedback, bug reports, and PRs (e.g. new GPU models) are welcome on <a href="https://github.com/djsaunde/tilecert/issues" target="_blank" rel="noopener noreferrer">GitHub</a>!</p>
+        <p>Feedback, bug reports, and PRs (e.g. new GPU models) are welcome!</p>
 
         <h2>References</h2>
 
         <ol class="references">
-          <li id="ref-1"><span class="ref-num">[1]</span><span>Cris Cecka (NVIDIA), <a href="https://arxiv.org/abs/2603.02298" target="_blank" rel="noopener noreferrer"><em>CuTe Layout Representation and Algebra</em></a></span></li>
-          <li id="ref-2"><span class="ref-num">[2]</span><span>TensorLean (Columbia and CertiK), <a href="https://arxiv.org/abs/2612.05654" target="_blank" rel="noopener noreferrer"><em>TensorLean: Formal Verification of Production GPU Kernels</em></a></span></li>
-          <li id="ref-3"><span class="ref-num">[3]</span><span>Luk Koska, Tom Koska, and Ben Koska, <a href="https://arxiv.org/abs/2611.04447v1" target="_blank" rel="noopener noreferrer"><em>Formalizing PTX in Lean to Prove GPU Kernel Correctness</em></a></span></li>
-          <li id="ref-4"><span class="ref-num">[4]</span><span>Meta / Facebook Research, <a href="https://github.com/facebookresearch/lean_kernel_verify" target="_blank" rel="noopener noreferrer"><code>lean_kernel_verify</code></a></span></li>
+          <li id="ref-1"><span class="ref-num">[1]</span><span>Cris Cecka (NVIDIA), <a
+                href="https://arxiv.org/abs/2603.02298" target="_blank" rel="noopener noreferrer"><em>CuTe Layout
+                  Representation and Algebra</em></a></span></li>
+          <li id="ref-2"><span class="ref-num">[2]</span><span>TensorLean (Columbia and CertiK), <a
+                href="https://arxiv.org/abs/2612.05654" target="_blank" rel="noopener noreferrer"><em>TensorLean: Formal
+                  Verification of Production GPU Kernels</em></a></span></li>
+          <li id="ref-3"><span class="ref-num">[3]</span><span>Luk Koska, Tom Koska, and Ben Koska, <a
+                href="https://arxiv.org/abs/2611.04447v1" target="_blank" rel="noopener noreferrer"><em>Formalizing PTX
+                  in Lean to Prove GPU Kernel Correctness</em></a></span></li>
+          <li id="ref-4"><span class="ref-num">[4]</span><span>Meta / Facebook Research, <a
+                href="https://github.com/facebookresearch/lean_kernel_verify" target="_blank"
+                rel="noopener noreferrer"><code>lean_kernel_verify</code></a></span></li>
         </ol>
       </article>
     </main>
@@ -293,7 +499,8 @@ LEAN_NUM_THREADS=2 lake build
     <footer>
       <div class="footer-links">
         <a href="https://github.com/djsaunde" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://scholar.google.com/citations?user=Wy-X_j4AAAAJ" target="_blank" rel="noopener noreferrer">Google Scholar</a>
+        <a href="https://scholar.google.com/citations?user=Wy-X_j4AAAAJ" target="_blank"
+          rel="noopener noreferrer">Google Scholar</a>
         <a href="https://medium.com/@danjsaund/" target="_blank" rel="noopener noreferrer">Medium</a>
         <a href="mailto:danjsaund@gmail.com">Email</a>
       </div>
@@ -305,4 +512,5 @@ LEAN_NUM_THREADS=2 lake build
     document.getElementById('current-year').textContent = new Date().getFullYear();
   </script>
 </body>
+
 </html>
