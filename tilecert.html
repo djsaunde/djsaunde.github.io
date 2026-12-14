@@ -210,7 +210,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>OSS worked examples</h2>
 
-        <p>After calibrating the hardware models, I ran <code>tilecert-lean</code> across 46 open-source GPU repositories (compiling and auditing on CPU, then verifying fixes on H100, B200, MI300X, and MI350X GPUs), resulting in 45 upstream PRs at the time of writing (3 merged, 4 approved, and 38 open; full list in <a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>). Below are three examples where the static audit caught bugs or speedups.</p>
+        <p>After calibrating the hardware models, I ran <code>tilecert-lean</code> across 46 open-source GPU repositories (compiling and auditing on CPU, then verifying fixes on H100, B200, MI300X, and MI350X GPUs), resulting in 45 upstream PRs at the time of writing (5 merged, 3 approved, and 37 open; full list in <a href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank" rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>). Below are three examples where the static audit caught bugs or speedups.</p>
 
         <h3><a href="https://github.com/ggml-org/llama.cpp/pull/34262" target="_blank" rel="noopener noreferrer"><code>llama.cpp#34262</code></a>: power-of-2 shared memory stride for <code>DKQ = 112</code></h3>
 
