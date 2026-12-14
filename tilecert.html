@@ -145,8 +145,8 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         </figure>
 
         <p>Formalizing this algebra in Lean turns a large class of GPU kernel bugs into decidable properties of index
-          arithmetic: are the source and target bit windows disjoint (<code>|S| &gt;= B</code>, making the swizzle an
-          involution as CuTe requires)? Do two lanes in a <a
+          arithmetic: are the source and target bit windows disjoint (<code>|S| &gt;= B</code>, as CuTe requires; this
+          also makes the swizzle its own inverse)? Do two lanes in a <a
             href="https://modal.com/gpu-glossary/device-software/warp" target="_blank"
             rel="noopener noreferrer">warp</a> hit the same <a href="https://modal.com/gpu-glossary/perf/bank-conflict"
             target="_blank" rel="noopener noreferrer">shared memory bank</a>? Does a TMA or 64-bit WGMMA descriptor match
@@ -368,9 +368,9 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <p>With <code>pad = 0</code> whenever <code>(nbatch_K + cpy_ne) % 32 == 0</code>, the stride stays at 28 floats
           (<code>28 &equiv; -4 (mod 32)</code>, with <code>gcd(28, 32) = 4</code>, so 8 rows hit 8 distinct starting
-          bank groups across each 8-lane <code>float4</code> phase), using less shared memory and dropping conflicts to
-          0 on H100 (1.38x speedup for <code>DKQ = 112</code> tiled flash attention) and by 96% on MI350X (1.33x
-          speedup).
+          bank groups across each 8-lane <code>float4</code> phase). That also uses less shared memory, dropping
+          conflicts to 0 on H100 (1.38x speedup for <code>DKQ = 112</code> tiled flash attention) and by 96% on MI350X
+          (1.33x speedup).
         </p>
 
         <h3><a href="https://github.com/ROCm/aiter/pull/9332" target="_blank"
@@ -464,7 +464,6 @@ cd tilecert
 LEAN_NUM_THREADS=2 lake build
 
 .lake/build/bin/tilecert-lean audit-ptx kernel.ptx --arch sm_90a --suggest-fix
-# Also supports AMDGPU .s (`audit-amdgpu kernel.s --arch gfx942`) and Triton IR (`audit-ttgir kernel.ttgir`)
 # Optional: add --emit-cert Cert.lean and run `lake env lean Cert.lean`</code></pre>
 
         <p>Or grab the prebuilt Linux <code>x86_64</code> binary from the <a
