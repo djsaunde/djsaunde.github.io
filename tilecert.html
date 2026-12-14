@@ -139,6 +139,11 @@
 yyy_msk  = bit_msk &lt;&lt; (M + max(0, S)) // place mask above M base bits
 apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code></pre>
 
+        <figure>
+          <img src="img/tilecert/swizzle_bms_bits.gif" alt="How CuTe Swizzle<B, M, S> masks, shifts, and XORs address bits">
+          <figcaption>Bit-level mechanics of <code>Swizzle&lt;3, 4, 3&gt;</code>: mask <code>B = 3</code> source bits, shift right by <code>S = 3</code>, and XOR into the target window while leaving the <code>M = 4</code> base bits untouched.</figcaption>
+        </figure>
+
         <p>Formalizing this algebra in Lean turns a large class of GPU kernel bugs into decidable properties of index
           arithmetic: is a swizzle bijective (<code>|S| &gt;= B</code>)? Do two lanes in a <a
             href="https://modal.com/gpu-glossary/device-software/warp" target="_blank"
