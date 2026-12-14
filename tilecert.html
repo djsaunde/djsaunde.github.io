@@ -208,10 +208,10 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2>Beyond CuTe</h2>
 
-        <p>Unfortunately for us, most GPU kernels are not written in CuTe. They are written in raw CUDA, HIP, Triton,
+        <p>Unfortunately for us, most GPU kernels are not written in CuTe, but in raw CUDA, HIP, Triton,
           Gluon, TileLang, etc., where shared memory indexing is spread across macros, templates, and pointer
-          arithmetic. Rather than writing a separate parser for every kernel DSL, we can operate at the level of the
-          compiler outputs they lower to:</p>
+          arithmetic. Instead of writing a separate parser for every kernel DSL, we can operate at the level of the
+          compiler outputs they're lowered to:</p>
 
         <ul>
           <li>NVIDIA PTX (<code>.ptx</code>), for CUDA, CuTe, CuTeDSL, TileLang</li>
@@ -221,7 +221,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
             metadata)</li>
         </ul>
 
-        <p>Supporting kernels across both NVIDIA and AMD required generalizing CuTe's integer layouts a bit. First, we
+        <p>Supporting kernels across both NVIDIA and AMD required generalizing CuTe's integer layouts. First, we
           needed <a href="https://en.wikipedia.org/wiki/GF(2)" target="_blank" rel="noopener noreferrer">GF(2)</a> <a
             href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/LinearLayout.lean" target="_blank"
             rel="noopener noreferrer">linear layouts</a> (linear maps over bit vectors, which unify CuTe swizzles with
@@ -232,13 +232,13 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
             href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/TmemModel.lean" target="_blank"
             rel="noopener noreferrer"><code>tcgen05</code> TMEM packing</a>, and <a
             href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/BlockScaledModel.lean"
-            target="_blank" rel="noopener noreferrer">MXFP8/NVFP4 block-scaled scale factor layouts</a>. As a bonus, a
+            target="_blank" rel="noopener noreferrer">MXFP8/NVFP4 block-scaled scale factor layouts</a>. We also wrote a
           <a href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Hardware/OptimizerModel.lean" target="_blank"
             rel="noopener noreferrer">rewrite synthesizer</a> that finds conflict-free XOR swizzles or row padding is
           provided.
         </p>
 
-        <p>All of this compiles into a Lean 4 binary (<code>tilecert-lean</code>). You can point it at compiled PTX,
+        <p>All of this is packaged into a Lean 4 binary (<code>tilecert-lean</code>). You can point it at compiled PTX,
           AMDGPU <code>.s</code>, or <code>.ttgir</code>, and it finds each shared memory load or store, works out what
           address each thread in a warp accesses, and runs the aforementioned hardware checks. Passing
           <code>--emit-cert Cert.lean</code> also outputs a proof file that Lean's kernel can check independently.
@@ -247,7 +247,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         <h2>Validating the hardware models</h2>
 
         <p>Our proofs are only accurate if our hardware models are, and GPUs are known for having underdocumented
-          behaviors. To check the Lean models, I wrote <a
+          behaviors. So, to check the Lean models, I wrote <a
             href="https://github.com/djsaunde/tilecert/tree/main/tests/gpu_validation" target="_blank"
             rel="noopener noreferrer">microbenchmarks</a> and compared TileCert's predictions against <code>ncu</code>
           and <code>rocprofv3</code> hardware counters across various NVIDIA (Ampere through Blackwell) and AMD (CDNA3
@@ -282,7 +282,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
             4 words = 128 words across 64 banks), so up to 2 words per bank in a half do not stall.</li>
         </ul>
 
-        <p>As a consequence, a layout that doesn't stall on H100 / B200 / MI300X can still stall on MI350X. For
+        <p>As a consequence, a layout that doesn't stall on H100 / B200 / MI300X cann stall on MI350X. For
           instance, the usual <code>Swizzle&lt;3, 4, 3&gt;</code> is conflict-free on 32-bank GPUs (it only scrambles 3
           bits, i.e., 32 banks wide). On MI350X <code>ds_read_b128</code>, half of the 64 banks sit unused while 4 words
           pile onto each busy bank, which costs 4 stall cycles per wavefront. If you use
