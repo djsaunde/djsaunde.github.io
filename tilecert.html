@@ -123,15 +123,15 @@
         <div class="post-meta">Dan Saunders &middot; Draft</div>
 
         <p>With the recent hype around the <a href="https://github.com/leanprover/lean4" target="_blank"
-            rel="noopener noreferrer">Lean</a> programming language and <a
+            rel="noopener noreferrer">Lean</a> programming language and folks <a
             href="https://en.wikipedia.org/wiki/Proof_assistant" target="_blank"
-            rel="noopener noreferrer">formalization</a>, I wanted to see which parts of GPU kernels you can prove things
-          about without writing a full correctness proof for every kernel. So I built <a
+            rel="noopener noreferrer">formalizing</a> various things (for better or for worse), I was thinking about which parts of GPU kernels you can prove things
+          about without writing a full correctness proof for every kernel. So I had Neon write <a
             href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">TileCert</a>, a Lean 4
           tool that checks on-chip memory layouts (shared memory / <a
             href="https://rocm.docs.amd.com/projects/rocprofiler-compute/en/docs-6.3.1/conceptual/local-data-share.html"
             target="_blank" rel="noopener noreferrer">LDS</a>, Blackwell TMEM, tensor core descriptors) and global
-          memory coalescing in compiled NVIDIA <a
+          memory coalescing in <a
             href="https://modal.com/gpu-glossary/device-software/parallel-thread-execution" target="_blank"
             rel="noopener noreferrer">PTX</a>, AMD <a href="https://llvm.org/docs/AMDGPUUsage.html" target="_blank"
             rel="noopener noreferrer">AMDGPU</a> assembly, and Triton IR.</p>
@@ -139,10 +139,10 @@
         <p>Running it across 46 open-source GPU repos led to 45 upstream PRs so far (5 merged, 3 approved, 37 open; full
           list in <a
             href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank"
-            rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>), including an uninitialized-memory
-          <code>NaN</code> in <code>ROCm/aiter</code> and a 1.38x flash attention speedup in <code>llama.cpp</code>.
-          Along the way, measuring hardware counters showed that AMD's MI350X does not behave like the flat 64-bank GPU
-          it is usually described as.</p>
+            rel="noopener noreferrer"><code>docs/UPSTREAM_CONTRIBUTIONS.md</code></a>), including a 1.26x to 2.23x
+          speedup on PyTorch's CUDA <code>cummax</code> / <code>cummin</code> kernels and a 1.38x flash attention
+          speedup in <code>llama.cpp</code>. Along the way, measuring hardware counters showed that AMD's MI350X does
+          not behave like the flat 64-bank GPU it is usually described as.</p>
 
         <h2>Bank conflicts and swizzles</h2>
 
