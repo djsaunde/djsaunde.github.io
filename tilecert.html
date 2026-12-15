@@ -325,7 +325,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         <h2>Bugs found in the wild</h2>
 
         <p>With the models calibrated, I compiled and audited kernels across 46 open-source GPU repos on CPU, then
-          verified fixes on H100, B200, MI300X, and MI350X GPUs. Here are four examples.</p>
+          verified fixes on H100, B200, MI300X, and MI350X GPUs. Here are four examples:</p>
 
         <h3>llama.cpp: tiled flash attention padding edge case</h3>
 
