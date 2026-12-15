@@ -285,9 +285,9 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         <h3>AMD MI350X (CDNA4) only uses 64 banks for wide accesses</h3>
 
         <p>Porting kernels from MI300X (CDNA3) to MI350X (CDNA4), one might assume LDS simply doubled from 32 banks to
-          64 banks across the board. Measuring bank conflicts with <code>rocprofv3</code> on MI350X shows that each
-          64-thread wavefront executes in two 32-thread halves (lanes <code>0..31</code>, then <code>32..63</code>), and
-          the number of banks depends on the access width:</p>
+          64 banks across the board. Measuring bank conflicts with <code>rocprofv3</code> on MI350X demonstrated that
+          each 64-thread wavefront executes in two 32-thread halves (lanes <code>0..31</code>, then <code>32..63</code>),
+          and the number of banks depends on the access width:</p>
 
         <ul>
           <li><code>b8</code>, <code>b16</code>, and <code>b32</code> (1 to 4 bytes per thread) still map modulo 32
