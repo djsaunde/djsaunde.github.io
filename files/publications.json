@@ -11,15 +11,6 @@
     ]
   },
   {
-    "title": "Compute-Optimal Scaling Laws for Spiking Language Models",
-    "authors": "D. Saunders, B. Ren, C. He",
-    "date": "2026-10-10",
-    "venue": "arXiv:2610.15146",
-    "topic": "Spiking Neural Networks",
-    "url": "https://arxiv.org/abs/2610.15146",
-    "links": []
-  },
-  {
     "title": "Abra: Scaling Diffusion Image Training",
     "authors": "K. Chickering, W.-A. Lin, S. Bhanded, D. Saunders, A. Tripathi, J. Song, S. Buch, X. Yan",
     "date": "2026-08-18",
