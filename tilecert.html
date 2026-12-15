@@ -4,9 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="TileCert: a Lean 4 tool for checking GPU memory layouts, bank conflicts, and hardware descriptors in compiled PTX, AMDGPU assembly, and Triton IR.">
+  <meta name="description" content="TileCert: a Lean 4 tool for verifying GPU memory layouts, bank conflicts, and hardware descriptors in compiled PTX, AMDGPU assembly, and Triton IR.">
   <meta property="og:title" content="Hunting GPU Memory Layout Bugs with Lean 4">
-  <meta property="og:description" content="TileCert: a Lean 4 tool for checking GPU memory layouts, bank conflicts, and hardware descriptors in compiled PTX, AMDGPU assembly, and Triton IR.">
+  <meta property="og:description" content="TileCert: a Lean 4 tool for verifying GPU memory layouts, bank conflicts, and hardware descriptors in compiled PTX, AMDGPU assembly, and Triton IR.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://djsaunde.github.io/tilecert.html">
   <title>Hunting GPU Memory Layout Bugs with Lean 4 | Dan Saunders</title>
@@ -127,12 +127,12 @@
         <div class="post-meta">Dan Saunders &middot; December 14, 2026</div>
 
         <p>With the recent hype around the <a href="https://github.com/leanprover/lean4" target="_blank"
-            rel="noopener noreferrer">Lean</a> programming language and folks <a
+            rel="noopener noreferrer">Lean</a> programming language and with folks <a
             href="https://en.wikipedia.org/wiki/Proof_assistant" target="_blank"
-            rel="noopener noreferrer">formalizing</a> various things (for better or for worse), I was thinking about which
-          parts of GPU kernels you can prove things about without writing a full correctness proof for every kernel. So
-          I wrote <a href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">TileCert</a>,
-          a Lean 4 tool that checks memory layouts (shared memory / <a
+            rel="noopener noreferrer">formalizing</a> everything under the sun (for better or for worse), I wanted to
+          see which properties of GPU kernels you can prove automatically, without writing a bespoke proof for each
+          one. So I wrote <a href="https://github.com/djsaunde/tilecert" target="_blank"
+            rel="noopener noreferrer">TileCert</a>, a Lean 4 tool that verifies memory layouts (shared memory / <a
             href="https://rocm.docs.amd.com/projects/rocprofiler-compute/en/docs-6.3.1/conceptual/local-data-share.html"
             target="_blank" rel="noopener noreferrer">LDS</a>, Blackwell TMEM, tensor core descriptors) and global
           memory coalescing in NVIDIA <a
