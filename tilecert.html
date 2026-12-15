@@ -246,9 +246,9 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
             swizzle or row padding when one exists</li>
         </ul>
 
-        <p>All of this is packaged into a Lean 4 binary (<code>tilecert-lean</code>). Point it at PTX, AMDGPU
-          <code>.s</code>, or <code>.ttgir</code>, and it finds each shared memory load or store, works out which
-          address each thread in a warp/wavefront accesses, and runs the hardware checks. Passing
+        <p>All of this is packaged into a Lean 4 binary (<code>tilecert-lean</code>). Pointing it at PTX, AMDGPU
+          <code>.s</code>, or <code>.ttgir</code>, it finds each shared memory load or store and works out which address
+          each thread in a warp/wavefront accesses, then runs the hardware checks. Passing
           <code>--emit-cert Cert.lean</code> writes the findings out as Lean theorems you can recheck with
           <code>lake env lean Cert.lean</code>, without trusting TileCert's own checking logic.</p>
 
