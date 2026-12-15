@@ -436,8 +436,8 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         <p>TileCert checks memory layouts, bank conflicts, and hardware descriptors (properties which don't need
           per-kernel specs). Functional correctness and floating point accuracy are separate (see TensorLean <a
             class="ref-link" href="#ref-2">[2]</a>, Koska et al. <a class="ref-link" href="#ref-3">[3]</a>, and MLC's
-          TxVerify <a class="ref-link" href="#ref-5">[5]</a>), as is multi-warp <code>mbarrier</code> / data race /
-          deadlock verification (see Meta's <code>lean_kernel_verify</code> <a class="ref-link" href="#ref-4">[4]</a>
+          TxVerify <a class="ref-link" href="#ref-4">[4]</a>), as is multi-warp <code>mbarrier</code> / data race /
+          deadlock verification (see Meta's <code>lean_kernel_verify</code> <a class="ref-link" href="#ref-5">[5]</a>
           and MLC's MegaVerify <a class="ref-link" href="#ref-6">[6]</a>). On NVIDIA, <code>ptxas</code> lowers PTX to
           SASS (closed source), which is outside the Lean model (as described in the <a href="#fbgemm-ptxas">FBGEMM
             example</a>), and since extra ALU / register pressure can offset fixes proposed by TileCert, they should
@@ -494,13 +494,13 @@ LEAN_NUM_THREADS=2 lake build
           <li id="ref-3"><span class="ref-num">[3]</span><span>Luk Koska, Tom Koska, and Ben Koska, <a
                 href="https://arxiv.org/abs/2611.04447" target="_blank" rel="noopener noreferrer"><em>Formalizing PTX
                   in Lean to Prove GPU Kernel Correctness</em></a></span></li>
-          <li id="ref-4"><span class="ref-num">[4]</span><span>Meta / Facebook Research, <a
-                href="https://github.com/facebookresearch/lean_kernel_verify" target="_blank"
-                rel="noopener noreferrer"><code>lean_kernel_verify</code></a></span></li>
-          <li id="ref-5"><span class="ref-num">[5]</span><span>MLC Community, <a
+          <li id="ref-4"><span class="ref-num">[4]</span><span>MLC Community, <a
                 href="https://blog.mlc.ai/2026/11/24/what-must-we-trust-verifying-production-gpu-kernels-with-a-core-assumption-split"
                 target="_blank" rel="noopener noreferrer"><em>What Must We Trust? How TxVerify Uses a Core/Assumption
                   Split to Formally Verify Production GPU Kernels at the PTX Level</em></a></span></li>
+          <li id="ref-5"><span class="ref-num">[5]</span><span>Meta / Facebook Research, <a
+                href="https://github.com/facebookresearch/lean_kernel_verify" target="_blank"
+                rel="noopener noreferrer"><code>lean_kernel_verify</code></a></span></li>
           <li id="ref-6"><span class="ref-num">[6]</span><span>MLC Community, <a
                 href="https://blog.mlc.ai/2026/12/14/automated-checking-of-gpu-megakernels-with-task-decomposition"
                 target="_blank" rel="noopener noreferrer"><em>MegaVerify: Automated Checking of GPU Megakernels with
