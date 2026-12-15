@@ -258,7 +258,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         <h2 id="validating">Validating the hardware models</h2>
 
         <p>Our proofs are only accurate if our hardware models (the Lean rules encoding how each GPU maps addresses to
-          banks, cache sectors, and descriptors) match the hardware, and GPUs have plenty of underdocumented behaviors.
+          banks, cache sectors, etc.) match the hardware, and GPUs have plenty of underdocumented behaviors.
           I wrote <a
             href="https://github.com/djsaunde/tilecert/tree/main/tests/gpu_validation" target="_blank"
             rel="noopener noreferrer">microbenchmarks</a> to check the Lean hardware models, comparing TileCert's
