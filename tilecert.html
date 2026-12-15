@@ -287,7 +287,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
             href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md" target="_blank"
             rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>.</p>
 
-        <p>As a bonus, running these measurements showed that a few assumptions I had about the hardware were wrong:</p>
+        <p>As a bonus, running these measurements showed that a few common assumptions about the hardware were wrong:</p>
 
         <h3>AMD MI350X (CDNA4) only uses 64 banks for wide accesses</h3>
 
@@ -446,8 +446,8 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         <h2>Limitations</h2>
 
         <p>TileCert checks memory layouts, bank conflicts, and hardware descriptors (properties which don't need
-          per-kernel specs). Full kernel verification (functional correctness, floating point accuracy, safety, and
-          progress) is separate (see TensorLean <a class="ref-link" href="#ref-2">[2]</a>, Koska et al. <a
+          per-kernel specs). Full kernel verification (functional correctness, floating point accuracy, and progress)
+          is separate (see TensorLean <a class="ref-link" href="#ref-2">[2]</a>, Koska et al. <a
             class="ref-link" href="#ref-3">[3]</a>, and MLC's TxVerify <a class="ref-link" href="#ref-4">[4]</a>), as is
           multi-warp <code>mbarrier</code> / data race / deadlock checking (see Meta's <code>lean_kernel_verify</code>
           <a class="ref-link" href="#ref-5">[5]</a> and MLC's MegaVerify <a class="ref-link" href="#ref-6">[6]</a>). On
