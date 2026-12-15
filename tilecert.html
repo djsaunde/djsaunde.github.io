@@ -124,15 +124,14 @@
     <main>
       <article>
         <h1>Hunting GPU Memory Layout Bugs with Lean 4</h1>
-        <div class="post-meta">Dan Saunders &middot; December 14, 2026</div>
+        <div class="post-meta">December 14, 2026</div>
 
         <p>With the recent hype around the <a href="https://github.com/leanprover/lean4" target="_blank"
             rel="noopener noreferrer">Lean</a> programming language and with folks <a
             href="https://en.wikipedia.org/wiki/Proof_assistant" target="_blank"
             rel="noopener noreferrer">formalizing</a> everything under the sun (for better or for worse), I wanted to
-          see which properties of GPU kernels you can prove automatically, without writing a bespoke proof for each
-          one. So I wrote <a href="https://github.com/djsaunde/tilecert" target="_blank"
-            rel="noopener noreferrer">TileCert</a>, a Lean 4 tool that verifies memory layouts (shared memory / <a
+          see which properties of GPU kernels one could prove automatically. To this end, I wrote <a
+            href="https://github.com/djsaunde/tilecert" target="_blank" rel="noopener noreferrer">TileCert</a>, a Lean 4 tool that verifies memory layouts (shared memory / <a
             href="https://rocm.docs.amd.com/projects/rocprofiler-compute/en/docs-6.3.1/conceptual/local-data-share.html"
             target="_blank" rel="noopener noreferrer">LDS</a>, Blackwell TMEM, tensor core descriptors) and global
           memory coalescing in NVIDIA <a
@@ -327,7 +326,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         <p>With the models calibrated, I compiled and audited kernels across 46 open-source GPU repos on CPU, then
           verified fixes on H100, B200, MI300X, and MI350X GPUs. Here are four examples.</p>
 
-        <h3>llama.cpp: padding that lands back on a power of two</h3>
+        <h3>llama.cpp: tiled flash attention padding edge case</h3>
 
         <p>In <a href="https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-cuda/fattn-tile.cuh"
             target="_blank" rel="noopener noreferrer"><code>ggml/src/ggml-cuda/fattn-tile.cuh</code></a>, tiled flash
