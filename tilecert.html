@@ -181,8 +181,8 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         </figure>
 
         <p>Formalizing this algebra in Lean turns a large class of GPU kernel bugs into decidable properties of index
-          arithmetic: are the source and target bit windows disjoint (<code>|S| &gt;= B</code>, as CuTe requires; this
-          also makes the swizzle its own inverse)? Do two lanes in a warp hit the same bank? Does a TMA or 64-bit WGMMA
+          arithmetic: are the source and target bit windows disjoint (<code>|S| &gt;= B</code>, as CuTe requires)? Do
+          two lanes in a warp hit the same bank? Does a TMA or 64-bit WGMMA
           descriptor match the swizzle being used in shared memory? You can formalize the layout math and hardware
           models (written from ISA specs and counter measurements; <a href="#validating">more on this below</a>) once,
           and then check kernels against them automatically.</p>
@@ -257,8 +257,9 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2 id="validating">Validating the hardware models</h2>
 
-        <p>The proofs are only accurate if the hardware models are, and GPUs have plenty of underdocumented behaviors. I
-          wrote <a
+        <p>Our proofs are only accurate if our hardware models (the Lean rules encoding how each GPU maps addresses to
+          banks, cache sectors, and descriptors) match the hardware, and GPUs have plenty of underdocumented behaviors.
+          I wrote <a
             href="https://github.com/djsaunde/tilecert/tree/main/tests/gpu_validation" target="_blank"
             rel="noopener noreferrer">microbenchmarks</a> to check the Lean hardware models, comparing TileCert's
           predictions against <code>ncu</code> and <code>rocprofv3</code> hardware counters across NVIDIA (Ampere
@@ -279,7 +280,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
             href="https://github.com/djsaunde/tilecert/blob/main/docs/HARDWARE_MODELS.md" target="_blank"
             rel="noopener noreferrer"><code>docs/HARDWARE_MODELS.md</code></a>.</p>
 
-        <p>As a bonus, running these measurements showed where a few assumptions / online folklore were wrong.</p>
+        <p>As a bonus, running these measurements showed that a few assumptions I had about the hardware were wrong:</p>
 
         <h3>AMD MI350X (CDNA4) only uses 64 banks for wide accesses</h3>
 
