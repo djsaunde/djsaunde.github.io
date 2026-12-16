@@ -148,7 +148,7 @@
 
         <p>Running it across various open source kernel repos led to <a
             href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank"
-            rel="noopener noreferrer">45 upstream PRs</a> so far (5 merged and 3 more approved!), including a
+            rel="noopener noreferrer"><span id="pr-total">61</span> upstream PRs</a> so far (<span id="pr-status">6 merged and 4 more approved!</span>), including a
           1.26x-2.23x speedup on PyTorch's CUDA <code>cummax</code> / <code>cummin</code> kernels, and a 1.38x flash
           attention speedup in <code>llama.cpp</code>. Along the way, measuring hardware counters revealed that AMD's
           MI350X doesn't behave like the flat 64-bank GPU it is usually described as.</p>
@@ -494,6 +494,12 @@ LEAN_NUM_THREADS=2 lake build  # limits peak RAM on 16 GiB machines
 
         <p>Feedback, bug reports, and PRs (e.g. new GPU models) are welcome!</p>
 
+        <h2>Acknowledgments</h2>
+
+        <p>Special thanks to <a href="https://modal.com" target="_blank" rel="noopener noreferrer">Modal</a> for
+          generously supporting NVIDIA GPU hardware-model validation and upstream kernel benchmarks with compute
+          credits!</p>
+
         <h2>References</h2>
 
         <ol class="references">
@@ -535,6 +541,38 @@ LEAN_NUM_THREADS=2 lake build  # limits peak RAM on 16 GiB machines
 
   <script>
     document.getElementById('current-year').textContent = new Date().getFullYear();
+
+    (async () => {
+      try {
+        const res = await fetch(
+          'https://raw.githubusercontent.com/djsaunde/tilecert/main/docs/UPSTREAM_CONTRIBUTIONS.md',
+          { cache: 'no-cache' }
+        );
+        if (!res.ok) return;
+        const text = await res.text();
+        let merged = 0, approved = 0, open = 0;
+        for (const line of text.split('\n')) {
+          const m = line.match(/^\|\s*`[^`]+`\s*\|\s*\[#\d+\]\(https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+\)\s*\|\s*([^|]+?)\s*\|/);
+          if (!m) continue;
+          const status = m[1].trim().toLowerCase();
+          if (status === 'merged') merged += 1;
+          else if (status === 'approved') approved += 1;
+          else if (status === 'open') open += 1;
+        }
+        const total = merged + approved + open;
+        if (total === 0) return;
+        const totalEl = document.getElementById('pr-total');
+        const statusEl = document.getElementById('pr-status');
+        if (totalEl) totalEl.textContent = String(total);
+        if (statusEl) {
+          statusEl.textContent = approved > 0
+            ? `${merged} merged and ${approved} more approved!`
+            : `${merged} merged!`;
+        }
+      } catch (_) {
+        // Keep static fallback counts if offline or blocked.
+      }
+    })();
   </script>
 </body>
 
