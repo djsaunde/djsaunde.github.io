@@ -109,6 +109,33 @@
       color: var(--text-muted);
     }
 
+    article h2,
+    article h3 {
+      scroll-margin-top: 20px;
+    }
+
+    article h2 a.heading-anchor,
+    article h3 a.heading-anchor {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    article h2 a.heading-anchor::after,
+    article h3 a.heading-anchor::after {
+      content: " #";
+      color: var(--text-muted);
+      font-weight: 400;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    article h2 a.heading-anchor:hover::after,
+    article h2 a.heading-anchor:focus-visible::after,
+    article h3 a.heading-anchor:hover::after,
+    article h3 a.heading-anchor:focus-visible::after {
+      opacity: 1;
+    }
+
     a.ref-link {
       font-variant-numeric: tabular-nums;
     }
@@ -154,7 +181,7 @@
           attention speedup in <code>llama.cpp</code>. Along the way, measuring hardware counters revealed that AMD's
           MI350X doesn't behave like the flat 64-bank GPU it is usually described as.</p>
 
-        <h2>Bank conflicts and swizzles</h2>
+        <h2 id="bank-conflicts-and-swizzles"><a class="heading-anchor" href="#bank-conflicts-and-swizzles">Bank conflicts and swizzles</a></h2>
 
         <p>On NVIDIA GPUs, <a href="https://modal.com/gpu-glossary/device-software/memory-hierarchy" target="_blank"
             rel="noopener noreferrer">shared memory</a> is split into 32 4-byte banks. If multiple threads in a <a
@@ -195,7 +222,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           models (written from ISA specs and counter measurements; <a href="#validating">more on this below</a>) once,
           and then check kernels against them automatically.</p>
 
-        <h2>Formalizing CuTe in Lean 4</h2>
+        <h2 id="formalizing-cute-in-lean-4"><a class="heading-anchor" href="#formalizing-cute-in-lean-4">Formalizing CuTe in Lean 4</a></h2>
 
         <p>I started by formalizing CuTe's core operations in Lean 4 (<a
             href="https://github.com/djsaunde/tilecert/blob/main/TileCert/Core.lean" target="_blank"
@@ -224,7 +251,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
               rel="noopener noreferrer"><code>NVIDIA/cutlass#3996</code></a>).</li>
         </ul>
 
-        <h2>From CuTe to compiled kernels</h2>
+        <h2 id="from-cute-to-compiled-kernels"><a class="heading-anchor" href="#from-cute-to-compiled-kernels">From CuTe to compiled kernels</a></h2>
 
         <p>Unfortunately, most GPU kernels are not written in CuTe, but in raw CUDA, HIP, Triton, Gluon, TileLang, etc.,
           where shared memory indexing is spread across macros, templates, and pointer arithmetic. Instead of writing a
@@ -263,7 +290,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           <code>--emit-cert Cert.lean</code> writes the findings out as Lean theorems you can recheck with
           <code>lake env lean Cert.lean</code>, without trusting TileCert's own checking logic.</p>
 
-        <h2 id="validating">Validating the hardware models</h2>
+        <h2 id="validating"><a class="heading-anchor" href="#validating">Validating the hardware models</a></h2>
 
         <p>Our proofs are only accurate if our hardware models (the Lean rules encoding how each GPU maps addresses to
           banks, cache sectors, etc.) match the hardware, and GPUs have plenty of underdocumented behaviors.
@@ -290,7 +317,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <p>As a bonus, running these measurements showed that a few common assumptions about the hardware were wrong:</p>
 
-        <h3>AMD MI350X (CDNA4) only uses 64 banks for wide accesses</h3>
+        <h3 id="amd-mi350x-64-banks"><a class="heading-anchor" href="#amd-mi350x-64-banks">AMD MI350X (CDNA4) only uses 64 banks for wide accesses</a></h3>
 
         <p>Porting kernels from MI300X (CDNA3) to MI350X (CDNA4), one might assume LDS simply doubled from 32 banks to
           64 banks across the board. Measuring bank conflicts with <code>rocprofv3</code> on MI350X demonstrated that
@@ -321,7 +348,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
             <code>Swizzle&lt;4,4,4&gt;</code>.</figcaption>
         </figure>
 
-        <h3>Same-word stores do not cause bank conflicts</h3>
+        <h3 id="same-word-stores"><a class="heading-anchor" href="#same-word-stores">Same-word stores do not cause bank conflicts</a></h3>
 
         <p>Many CUDA tutorials claim that shared memory loads broadcast while stores to the same address always cause
           bank conflicts. On H100 / B200 / MI300X / MI350X, I measured 0 bank conflicts when all threads write to the
@@ -330,12 +357,12 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           combining. Bank conflicts only occur on <em>different</em> 32-bit words in the same bank, so TileCert checks
           bank stalls separately from intra-warp write races.</p>
 
-        <h2>Bugs found in the wild</h2>
+        <h2 id="bugs-found-in-the-wild"><a class="heading-anchor" href="#bugs-found-in-the-wild">Bugs found in the wild</a></h2>
 
         <p>With the models calibrated, I compiled and audited kernels across 46 open-source GPU repos on CPU, then
           verified fixes on H100, B200, MI300X, and MI350X GPUs. Here are four examples:</p>
 
-        <h3>llama.cpp: tiled flash attention padding edge case</h3>
+        <h3 id="llama-cpp-padding"><a class="heading-anchor" href="#llama-cpp-padding">llama.cpp: tiled flash attention padding edge case</a></h3>
 
         <p>In <a href="https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-cuda/fattn-tile.cuh"
             target="_blank" rel="noopener noreferrer"><code>ggml/src/ggml-cuda/fattn-tile.cuh</code></a>, tiled flash
@@ -358,7 +385,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
             rel="noopener noreferrer"><code>ggml-org/llama.cpp#34262</code></a>, this removes all bank conflicts on H100
           (1.38x faster) and decreases them by 96% on MI350X (1.33x faster).</p>
 
-        <h3>ROCm/aiter: an uninitialized-memory <code>NaN</code> behind a 2-way conflict</h3>
+        <h3 id="rocm-aiter-nan"><a class="heading-anchor" href="#rocm-aiter-nan">ROCm/aiter: an uninitialized-memory <code>NaN</code> behind a 2-way conflict</a></h3>
 
         <p>In <code>ROCm/aiter</code>'s <a
             href="https://github.com/ROCm/aiter/blob/main/csrc/kernels/fused_split_gdr_update.cu" target="_blank"
@@ -384,7 +411,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           </figcaption>
         </figure>
 
-        <h3 id="fbgemm-ptxas">FBGEMM: fixing PTX but breaking <code>ptxas</code> vectorization</h3>
+        <h3 id="fbgemm-ptxas"><a class="heading-anchor" href="#fbgemm-ptxas">FBGEMM: fixing PTX but breaking <code>ptxas</code> vectorization</a></h3>
 
         <p>On AMD, <code>.s</code> assembly is the actual machine ISA, while NVIDIA <code>ptxas</code> compiles PTX
           further to <a href="https://modal.com/gpu-glossary/device-software/streaming-assembler" target="_blank"
@@ -409,7 +436,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
             <code>LDS.64</code> vectorization intact.</figcaption>
         </figure>
 
-        <h3>quack and PyTorch: missing a tile size led to parametric checks</h3>
+        <h3 id="quack-and-pytorch-parametric"><a class="heading-anchor" href="#quack-and-pytorch-parametric">quack and PyTorch: missing a tile size led to parametric checks</a></h3>
 
         <p>In <a href="https://github.com/Dao-AILab/quack/blob/main/quack/transform/hadamard.py" target="_blank"
             rel="noopener noreferrer"><code>quack/transform/hadamard.py</code></a> (<a
@@ -444,7 +471,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
             memory Sklansky scan with a register warp-shuffle scan.</figcaption>
         </figure>
 
-        <h2>Limitations</h2>
+        <h2 id="limitations"><a class="heading-anchor" href="#limitations">Limitations</a></h2>
 
         <p>TileCert checks memory layouts, bank conflicts, and hardware descriptors (properties which don't need
           per-kernel specs). Full kernel verification (functional correctness, floating point accuracy, and progress)
@@ -461,7 +488,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           compiler's front end. Most exported certificates are checked by Lean's kernel alone; 32-bit parametric proofs
           use <code>bv_decide</code>, which also trusts Lean's compiled LRAT checker.</p>
 
-        <h2>Usage</h2>
+        <h2 id="usage"><a class="heading-anchor" href="#usage">Usage</a></h2>
 
         <p>Please check out <a href="https://github.com/djsaunde/tilecert" target="_blank"
             rel="noopener noreferrer">github.com/djsaunde/tilecert</a>! To build from source:</p>
@@ -495,13 +522,13 @@ LEAN_NUM_THREADS=2 lake build  # limits peak RAM on 16 GiB machines
 
         <p>Feedback, bug reports, and PRs (e.g. new GPU models) are welcome!</p>
 
-        <h2>Acknowledgments</h2>
+        <h2 id="acknowledgments"><a class="heading-anchor" href="#acknowledgments">Acknowledgments</a></h2>
 
         <p>Special thanks to <a href="https://modal.com" target="_blank" rel="noopener noreferrer">Modal</a> for
           generously supporting NVIDIA GPU hardware-model validation and upstream kernel benchmarks with compute
           credits!</p>
 
-        <h2>References</h2>
+        <h2 id="references"><a class="heading-anchor" href="#references">References</a></h2>
 
         <ol class="references">
           <li id="ref-1"><span class="ref-num">[1]</span><span>Cris Cecka (NVIDIA), <a
