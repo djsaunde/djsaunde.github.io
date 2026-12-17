@@ -253,7 +253,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
 
         <h2 id="from-cute-to-compiled-kernels"><a class="heading-anchor" href="#from-cute-to-compiled-kernels">From CuTe to compiled kernels</a></h2>
 
-        <p>Unfortunately, most GPU kernels are not written in CuTe, but in raw CUDA, HIP, Triton, Gluon, TileLang, etc.,
+        <p>Unfortunately for us, most GPU kernels are not written in CuTe, but in raw CUDA, HIP, Triton, Gluon, TileLang, etc.,
           where shared memory indexing is spread across macros, templates, and pointer arithmetic. Instead of writing a
           separate parser for every kernel DSL, you can run TileCert on the appropriate compiler outputs:</p>
 
