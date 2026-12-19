@@ -176,7 +176,7 @@
 
         <p>Running it across various open source kernel repos led to <a
             href="https://github.com/djsaunde/tilecert/blob/main/docs/UPSTREAM_CONTRIBUTIONS.md" target="_blank"
-            rel="noopener noreferrer"><span id="pr-total">61</span> upstream PRs</a> so far (<span id="pr-status">6 merged and 4 more approved!</span>), including a
+            rel="noopener noreferrer"><span id="pr-total">72</span> upstream PRs</a> so far (<span id="pr-status">7 merged and 7 more approved!</span>), including a
           1.26x-2.23x speedup on PyTorch's CUDA <code>cummax</code> / <code>cummin</code> kernels, and a 1.38x flash
           attention speedup in <code>llama.cpp</code>. Along the way, measuring hardware counters revealed that AMD's
           MI350X doesn't behave like the flat 64-bank GPU it is usually described as.</p>
@@ -426,7 +426,7 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
           8-byte alignment on adjacent float loads, so <code>ptxas</code> split each <code>LDS.64</code> into two
           <code>LDS.32</code> ops. Leaving bit 0 untouched kept <code>LDS.64</code> intact (0 conflicts, 1.09x H100
           speedup). The kernel rewrite synthesizer now preserves vector alignment by default, and
-          <code>tilecert compare</code> checks for load splits before benchmarking.</p>
+          <code>tilecert diff</code> checks for load splits before benchmarking.</p>
 
         <figure>
           <img src="img/tilecert/fbgemm_lds64_split.gif"
@@ -491,7 +491,12 @@ apply(x) = x ^ shiftr(x &amp; yyy_msk, S) // XOR masked bits shifted by S</code>
         <h2 id="usage"><a class="heading-anchor" href="#usage">Usage</a></h2>
 
         <p>Please check out <a href="https://github.com/djsaunde/tilecert" target="_blank"
-            rel="noopener noreferrer">github.com/djsaunde/tilecert</a>! To build from source:</p>
+            rel="noopener noreferrer">github.com/djsaunde/tilecert</a>! Install via PyPI:</p>
+
+        <pre><code>pip install tilecert
+tilecert audit kernels/ --suggest-fix --emit-cert certs/</code></pre>
+
+        <p>Or build from source:</p>
 
         <pre><code>git clone https://github.com/djsaunde/tilecert
 cd tilecert
